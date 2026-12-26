@@ -1,8 +1,8 @@
 # QSD Studio — website persistence integration
 
-Status: BUILDER ACTION REQUIRED
+Status: AWAITING REVIEWER REVIEW
 Phase: 2 — WEX website storage integration (bounded correction before staging)
-Actor: BUILDER:CODER
+Actor: REVIEWER
 Owner approval: 26 December 2026 — one package, reuse existing infrastructure; QSD only, staging only.
 
 ## Reviewer decision — 26 December 2026
@@ -17,3 +17,14 @@ Owner approval: 26 December 2026 — one package, reuse existing infrastructure;
 2. **Media success must be real.** `StudioMediaController::address()` blindly substitutes https for http and the test explicitly expects a fabricated address. Use verified HTTPS host media URL, reject unavailable/invalid URL and incomplete write; no successful choose on failure. Reuse shared upload security (content sniff, fixed server-owned directory, size, atomic complete file, no SVG); preserve Account path/behaviour. Website assets in uploads are public-by-URL, not private draft storage: explicitly inform user before upload, do not publicize draft template records or allow deletion of referenced assets. If private draft media is required, flag that separate decision, not a new speculative system. Do not imply media visibility has been runtime-verified.
 3. **Respect WEX presentation ownership.** Remove invented thumbnail width 160; use the approved host contract and existing permitted presentation or plain native controls without bespoke dimensions/CSS. No second editor or visual design. Keep media event discrimination and proper error reporting; confirm library/upload choose behavior.
 4. **Verification:** use exact WEX schemas from the previously Owner-approved pinned read-only reference only; add representative parity fixtures for @1 read/@2 current editor records, nested elements, responsive settings, Foundation controls, rejects, exact data round-trip. Avoid duplicate styling registry. Run npm test/docs:check. Keep current topic (no fifth branch), update Code Map/roadmap and handover. Push corrected SHA; mark AWAITING REVIEWER REVIEW and stop. Do not deploy before independent source review. After review, guarded staging CI and real authenticated release 515+ Header, component/page, refresh, separate publish/save, rename/duplicate/delete, media, reset, rejected writes and isolation checks remain mandatory before final acceptance. No production or public rendering work.
+
+## Builder correction handoff (27 December 2026)
+
+Candidate: `wex-studio-staging-package` at `1c0cb17be285d7268f28b5f0622e85cb4ea00b42` (parent `145ec75`, pushed and verified on origin).
+
+1. **Limits:** 256 KiB a record, 4 MiB live template rows, 200 live templates. Basis: local measurement, densest legal template, about 11.5 bytes of PHP memory per byte (4 MiB: +46 MiB). Staging's `memory_limit` was not checked. List reads live rows only, in batches of 20; recovery copies moved to `qsd_studio_prev:` rows. All writes take a per-site `GET_LOCK` plus compare-and-swap. Unknown or repeated deletes write nothing. Damaged envelopes and payloads naming another id are never served or overwritten.
+2. **Media:** no scheme rewrite; non-https or unavailable upload address is refused before storing; short writes and incomplete existing copies are caught (`AccountMedia`, Account path unchanged). Users confirm a public-by-URL notice before each upload.
+3. **Presentation:** thumbnail width removed; plain native controls. Consequence: large pictures show at natural size. A usable thumbnail needs a WEX-approved presentation.
+4. **Parity:** fixtures for @1 read, nested multi-root responsive @2 exact round-trip, links, Foundation groups, rejects; written from the pinned schema source, no WEX code run. Image `src` with spaces is now accepted, as WEX accepts it.
+
+**Evidence, local only:** `npm test` exit 0, 28/28 JS scripts, docs:check 52 files/21 Code Maps. **Not run:** CI, WordPress, MySQL (so `GET_LOCK` and the SQL are proven only against a test double), browser, staging. No deploy, WEX edit or production change. Drive handover not read or updated (no Drive access).
