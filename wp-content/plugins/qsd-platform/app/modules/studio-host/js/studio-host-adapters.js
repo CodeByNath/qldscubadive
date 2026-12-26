@@ -1,0 +1,116 @@
+/*
+ * The QSD side of WEX Studio's connection points: template and Foundation
+ * colour storage, and the two template-picture events. Runs before the WEX entry
+ * script, after window.QSDStudioConfig and globalThis.wexStudioHostOptions.
+ * Every failure rejects, so the Studio keeps the user's changes on screen.
+ * The picture library is a plain native dialog: QSD styles nothing in Studio.
+ */
+(() => {
+  const config = window.QSDStudioConfig;
+  if (!config) return;
+
+  const request = async (path, method = 'GET', body) => {
+    const headers = { 'X-WP-Nonce': config.nonce };
+    const isForm = body instanceof FormData;
+    if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
+    const response = await fetch(config.apiRoot + path, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      body: body === undefined || isForm ? body : JSON.stringify(body),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || result === null) throw new Error((result && result.message) || 'QSD could not complete the request.');
+    return result;
+  };
+
+  const at = (id) => `templates/${encodeURIComponent(id)}`;
+  globalThis.wexStudioHostOptions = {
+    ...globalThis.wexStudioHostOptions,
+    templateAdapter: {
+      load: (id) => request(at(id)),
+      save: (template) => request(at(template.id), 'PUT', template),
+      publish: (template) => request(`${at(template.id)}/publish`, 'PUT', template),
+      list: () => request('templates'),
+      remove: (id) => request(at(id), 'DELETE'),
+    },
+    foundationProfileAdapter: {
+      load: () => request('foundation-profile'),
+      save: (profile) => request('foundation-profile', 'PUT', profile),
+      publish: (profile) => request('foundation-profile/publish', 'PUT', profile),
+    },
+  };
+
+  const upload = (file) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request('media', 'POST', form);
+  };
+
+  /** Stores a file and hands it to WEX; choose() returns false when WEX refuses it. */
+  const uploadAndChoose = async (file, choose) => {
+    try {
+      const picture = await upload(file);
+      if (choose({ src: picture.src, alt: '' }) === false) throw new Error('The Studio refused that picture.');
+      return true;
+    } catch (error) {
+      window.alert(`The picture was not saved. ${error.message}`);
+      return false;
+    }
+  };
+
+  const make = (tag, properties = {}) => Object.assign(document.createElement(tag), properties);
+
+  const openLibrary = async (choose) => {
+    let pictures;
+    try {
+      pictures = await request('media');
+    } catch (error) {
+      window.alert(`The picture library could not be opened. ${error.message}`);
+      return;
+    }
+    const dialog = make('dialog');
+    dialog.setAttribute('aria-label', 'Picture library');
+    const close = () => { dialog.close(); dialog.remove(); };
+    const file = make('input', { type: 'file', accept: 'image/jpeg,image/png,image/gif,image/webp' });
+    const label = make('label', { textContent: 'Upload a picture ' });
+    label.append(file);
+    file.addEventListener('change', async () => {
+      if (file.files[0] && (await uploadAndChoose(file.files[0], choose))) close();
+    });
+    const list = make('ul');
+    pictures.forEach((picture, index) => {
+      const button = make('button', { type: 'button' });
+      // The width attribute only keeps a large picture from filling the screen.
+      button.append(make('img', { src: picture.src, alt: `Picture ${index + 1}`, width: 160, loading: 'lazy' }));
+      button.addEventListener('click', () => {
+        if (choose({ src: picture.src, alt: '' }) === false) window.alert('The Studio refused that picture.');
+        else close();
+      });
+      const item = make('li');
+      item.append(button);
+      list.append(item);
+    });
+    const cancel = make('button', { type: 'button', textContent: 'Cancel' });
+    cancel.addEventListener('click', close);
+    dialog.addEventListener('cancel', close);
+    dialog.append(label, pictures.length ? list : make('p', { textContent: 'No pictures uploaded yet.' }), cancel);
+    document.body.append(dialog);
+    dialog.showModal();
+  };
+
+  // Only template pictures carry choose(); the service editor's events are left alone.
+  document.addEventListener('wex:admin-media-pick', (event) => {
+    const choose = event.detail && event.detail.choose;
+    if (!choose) return;
+    event.preventDefault();
+    openLibrary(choose);
+  });
+
+  document.addEventListener('wex:admin-media-files', (event) => {
+    const { choose, files } = event.detail || {};
+    if (!choose || !files || !files[0]) return;
+    uploadAndChoose(files[0], choose);
+  });
+})();

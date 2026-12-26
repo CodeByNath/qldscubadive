@@ -171,7 +171,16 @@ Only after Security Phase 2 is accepted:
 - keep provider credentials in Security; Tools request controlled broker authority and never own/read long-lived credentials;
 - continue Service Meta / Service Elements / Service Options only after the existing Element-definition identity gate is resolved.
 
-## Studio host (Phase 1, pushed for review — not deployed)
+## Studio host
+
+The `/studio/` host and the staging release consumer (Phases 1–1L) are deployed to `staging` and accepted. Phase 2, website storage, is built on `wex-studio-staging-package` and awaits review; it is not deployed and has had no WordPress or browser run.
+
+- Templates and Foundation colours: `StudioRecordController` + `StudioRecordStore`, one `qsd_studio_*` options row per record, separate saved and published copies.
+- Template pictures: `StudioMediaController`, `uploads/qsd-studio/`.
+- WEX connection: `app/modules/studio-host/js/studio-host-adapters.js`.
+- Not in this phase: showing published templates on the public website, page routing, menus, forms, live service data.
+
+### Phase 1 record
 
 Separate `/studio/` host route for the independently built WEX Admin Dashboard, coexisting with `/station/` without changing it. Backend-only; no WEX bundle, UI, or business data is part of this phase.
 

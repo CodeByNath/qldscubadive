@@ -1,0 +1,233 @@
+<?php
+
+namespace QSD\Platform\Modules\StudioHost;
+
+/**
+ * StudioRecordValidator — strict shape checks for the two WEX-owned records QSD
+ * stores: `wex-template-configuration@2` (and `@1`, read) and
+ * `wex-foundation-profile@1`. WEX owns both shapes; this mirrors them so QSD
+ * never confirms a record WEX would refuse to load.
+ *
+ * It only inspects. JSON is decoded to objects (never arrays) so `{}` and `[]`
+ * stay distinct, and the caller stores the original bytes, not a re-encoding.
+ * String lengths are counted as the browser counts them (UTF-16 units).
+ */
+final class StudioRecordValidator
+{
+    public const TEMPLATE_SCHEMA       = 'wex-template-configuration@2';
+    public const FIRST_TEMPLATE_SCHEMA = 'wex-template-configuration@1';
+    public const PROFILE_SCHEMA        = 'wex-foundation-profile@1';
+    public const MAX_BYTES             = 1_048_576;
+
+    private const CODE       = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D';
+    private const CHOSEN     = '/^[a-z0-9][a-z0-9-]*$/D';
+    private const ELEMENT_ID = '/^el-[a-z2-7]{16}$/D';
+    private const LINK       = '~^(?:https?://[^\s\\\\/?#]+[^\s\\\\]*|mailto:[^\s\\\\@]+@[^\s\\\\@]+|tel:\+?[0-9().-]+|/(?!/)[^\s\\\\]*|#[^\s\\\\]+)$~iuD';
+    private const COLOUR     = '/^#[0-9a-f]{6}$/D';
+    private const COLOURS    = [
+        'accent', 'accent-dark', 'accent-light',
+        'black', 'dark', 'dark-grey',
+        'white', 'light', 'light-grey',
+        'yellow', 'yellow-dark', 'yellow-light',
+        'green', 'green-dark', 'green-light',
+        'red', 'red-dark', 'red-light',
+    ];
+
+    public static function isTemplateId(string $id): bool
+    {
+        return strlen($id) <= 120 && preg_match(self::CODE, $id) === 1;
+    }
+
+    /** The decoded record when `$json` is a well-formed template, otherwise null. */
+    public static function template(string $json, bool $allowFirstSchema = false): ?\stdClass
+    {
+        $record = self::decode($json);
+        if ($record === null) {
+            return null;
+        }
+
+        $schema = $record->schema ?? null;
+        $first  = $allowFirstSchema && $schema === self::FIRST_TEMPLATE_SCHEMA;
+        if (!$first && $schema !== self::TEMPLATE_SCHEMA) {
+            return null;
+        }
+        $rootKey = $first ? 'root' : 'roots';
+        if (!self::hasKeys($record, ['schema', 'id', 'kind', $rootKey], ['name'])) {
+            return null;
+        }
+        if (!is_string($record->id) || !self::isTemplateId($record->id) || !self::isCode($record->kind)) {
+            return null;
+        }
+        if (property_exists($record, 'name') && !self::isName($record->name)) {
+            return null;
+        }
+
+        $roots = $first ? [$record->root] : $record->roots;
+        if (!is_array($roots) || $roots === []) {
+            return null;
+        }
+        $seen = [];
+        foreach ($roots as $root) {
+            if (!self::isElement($root, $seen)) {
+                return null;
+            }
+        }
+
+        return $record;
+    }
+
+    /** The decoded record when `$json` is a well-formed Foundation profile, otherwise null. */
+    public static function profile(string $json): ?\stdClass
+    {
+        $record = self::decode($json);
+        if ($record === null
+            || !self::hasKeys($record, ['schema', 'colours'], ['custom'])
+            || $record->schema !== self::PROFILE_SCHEMA
+            || !$record->colours instanceof \stdClass
+        ) {
+            return null;
+        }
+        foreach ((array) $record->colours as $name => $value) {
+            if (!in_array((string) $name, self::COLOURS, true) || !self::matches(self::COLOUR, $value)) {
+                return null;
+            }
+        }
+        if (!property_exists($record, 'custom')) {
+            return $record;
+        }
+        if (!is_array($record->custom)) {
+            return null;
+        }
+        $seen = [];
+        foreach ($record->custom as $swatch) {
+            if (!$swatch instanceof \stdClass
+                || !self::hasKeys($swatch, ['id', 'group', 'name', 'value'])
+                || !self::matches(self::CHOSEN_SWATCH, $swatch->id)
+                || isset($seen[$swatch->id])
+                || !in_array($swatch->group, ['base', 'system'], true)
+                || !is_string($swatch->name) || self::trim($swatch->name) === ''
+                || !self::matches(self::COLOUR, $swatch->value)
+            ) {
+                return null;
+            }
+            $seen[$swatch->id] = true;
+        }
+
+        return $record;
+    }
+
+    private const CHOSEN_SWATCH = '/^[a-z0-9-]+$/D';
+
+    private static function decode(string $json): ?\stdClass
+    {
+        if (strlen($json) > self::MAX_BYTES) {
+            return null;
+        }
+        $value = json_decode($json);
+
+        return json_last_error() === JSON_ERROR_NONE && $value instanceof \stdClass ? $value : null;
+    }
+
+    /** Every required key present, and nothing outside required + optional. */
+    private static function hasKeys(\stdClass $object, array $required, array $optional = []): bool
+    {
+        $keys = array_map('strval', array_keys((array) $object));
+
+        return array_diff($required, $keys) === [] && array_diff($keys, $required, $optional) === [];
+    }
+
+    /** @param array<string, bool> $seen element ids already used in this record */
+    private static function isElement(mixed $element, array &$seen): bool
+    {
+        if (!$element instanceof \stdClass
+            || !self::hasKeys($element, ['id', 'type', 'settings', 'children'], ['label', 'content', 'link'])
+            || !self::matches(self::ELEMENT_ID, $element->id)
+            || isset($seen[$element->id])
+            || !self::isCode($element->type)
+            || !$element->settings instanceof \stdClass
+            || !is_array($element->children)
+        ) {
+            return false;
+        }
+        $seen[$element->id] = true;
+
+        if (property_exists($element, 'label') && !self::isName($element->label)) {
+            return false;
+        }
+        if (property_exists($element, 'content') && !self::isContent($element->content)) {
+            return false;
+        }
+        if (property_exists($element, 'link')
+            && (!self::matches(self::LINK, $element->link) || self::length($element->link) > 2048)
+        ) {
+            return false;
+        }
+        foreach ((array) $element->settings as $scope => $choices) {
+            if (!in_array((string) $scope, ['all', 'desktop', 'tablet', 'mobile'], true) || !$choices instanceof \stdClass) {
+                return false;
+            }
+            foreach ((array) $choices as $property => $code) {
+                if (!self::isCode((string) $property) || !self::matches(self::CHOSEN, $code) || strlen($code) > 120) {
+                    return false;
+                }
+            }
+        }
+        foreach ($element->children as $child) {
+            if (!self::isElement($child, $seen)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function isContent(mixed $content): bool
+    {
+        if (!$content instanceof \stdClass || ($content->kind ?? null) !== 'static') {
+            return false;
+        }
+        if (self::hasKeys($content, ['kind', 'text'])) {
+            return is_string($content->text) && $content->text !== '' && self::length($content->text) <= 5000;
+        }
+        if (!self::hasKeys($content, ['kind', 'image'])) {
+            return false;
+        }
+        $image = $content->image;
+
+        return $image instanceof \stdClass
+            && self::hasKeys($image, ['src', 'alt'])
+            && is_string($image->alt) && self::length($image->alt) <= 500
+            && is_string($image->src) && self::length($image->src) <= 2048
+            && preg_match('~^https://[^\s/?#]+[^\s]*$~iuD', $image->src) === 1;
+    }
+
+    private static function isCode(mixed $value): bool
+    {
+        return is_string($value) && self::isTemplateId($value);
+    }
+
+    private static function isName(mixed $value): bool
+    {
+        if (!is_string($value)) {
+            return false;
+        }
+        $length = self::length(self::trim($value));
+
+        return $length >= 1 && $length <= 80;
+    }
+
+    private static function matches(string $pattern, mixed $value): bool
+    {
+        return is_string($value) && preg_match($pattern, $value) === 1;
+    }
+
+    private static function trim(string $value): string
+    {
+        return (string) preg_replace('/^[\s\x{FEFF}]+|[\s\x{FEFF}]+$/u', '', $value);
+    }
+
+    private static function length(string $value): int
+    {
+        return (int) preg_match_all('/./su', $value) + (int) preg_match_all('/[\x{10000}-\x{10FFFF}]/u', $value);
+    }
+}

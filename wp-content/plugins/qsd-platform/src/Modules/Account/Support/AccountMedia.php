@@ -12,6 +12,9 @@ namespace QSD\Platform\Modules\Account\Support;
  * draft). Not the WordPress Media Library: no attachment post, no shared
  * `wp_media` surface.
  *
+ * Studio template pictures reuse these rules in their own directory
+ * (`$directory`); the two sets of files and records never mix.
+ *
  * Validation never trusts the filename or a claimed MIME type: the real
  * image type is sniffed from content via getimagesizefromstring(). Upload
  * origin is verified via is_uploaded_file() before any byte is read, and
@@ -33,7 +36,7 @@ final class AccountMedia
     private \Closure $isUploadedFile;
 
     /** @param callable(string): bool|null $isUploadedFile Test seam only; production uses is_uploaded_file(). */
-    public function __construct(?callable $isUploadedFile = null)
+    public function __construct(?callable $isUploadedFile = null, private string $directoryName = self::DIRECTORY)
     {
         $this->isUploadedFile = $isUploadedFile === null
             ? static fn(string $path): bool => is_uploaded_file($path)
@@ -90,7 +93,7 @@ final class AccountMedia
     {
         $upload = wp_upload_dir();
 
-        return trailingslashit((string) $upload['baseurl']) . self::DIRECTORY . '/' . $mediaId;
+        return trailingslashit((string) $upload['baseurl']) . $this->directoryName . '/' . $mediaId;
     }
 
     /** Stored-file extensions this class will ever produce — the single source of truth for any boundary validating a URL `url()` returns. */
@@ -99,10 +102,25 @@ final class AccountMedia
         return array_values(self::ALLOWED_TYPES);
     }
 
+    /** @return string[] stored media ids, newest first */
+    public function ids(): array
+    {
+        $extensions = implode('|', self::extensions());
+        $found      = [];
+        foreach (glob($this->directory() . '/*') ?: [] as $path) {
+            if (preg_match('/^[0-9a-f]{64}\.(?:' . $extensions . ')$/D', basename($path)) === 1) {
+                $found[basename($path)] = (int) filemtime($path);
+            }
+        }
+        arsort($found);
+
+        return array_map('strval', array_keys($found));
+    }
+
     private function directory(): string
     {
         $upload = wp_upload_dir();
-        $dir    = trailingslashit((string) $upload['basedir']) . self::DIRECTORY;
+        $dir    = trailingslashit((string) $upload['basedir']) . $this->directoryName;
         if (!is_dir($dir)) {
             wp_mkdir_p($dir);
         }

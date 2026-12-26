@@ -121,6 +121,20 @@ class StudioAssetGateway
 
         wp_add_inline_script(self::CONFIG_HANDLE, 'window.QSDStudioConfig = ' . $config . ';');
         $this->outputHostOptions();
+        $this->outputHostAdapters();
+    }
+
+    /**
+     * Adds WEX's storage adapters and picture handlers to the options object
+     * above. Inline on the same handle, so it has run before the WEX entry
+     * script reads that object once.
+     */
+    private function outputHostAdapters(): void
+    {
+        $script = file_get_contents(dirname(__DIR__, 3) . '/app/modules/studio-host/js/studio-host-adapters.js');
+        if ($script !== false) {
+            wp_add_inline_script(self::CONFIG_HANDLE, $script);
+        }
     }
 
     /**

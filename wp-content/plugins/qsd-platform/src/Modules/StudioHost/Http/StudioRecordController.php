@@ -1,0 +1,196 @@
+<?php
+
+namespace QSD\Platform\Modules\StudioHost\Http;
+
+use QSD\Platform\Core\PlatformAccess;
+use QSD\Platform\Modules\StudioHost\StudioRecordStore;
+use QSD\Platform\Modules\StudioHost\StudioRecordValidator as Validator;
+use QSD\Platform\Modules\StudioHost\StudioStorageFailure;
+
+/**
+ * The REST side of WEX's `templateAdapter` and `foundationProfileAdapter`: two
+ * typed resources, nothing generic. The business is whichever site the signed-in
+ * session is on; no route accepts a business identifier. Every route requires
+ * the platform capability and a valid REST nonce.
+ *
+ * Bodies are validated, then stored as received. Responses decode to objects so
+ * an empty `{}` is returned as `{}`.
+ */
+class StudioRecordController
+{
+    private const ID = '(?P<id>[a-z0-9]+(?:-[a-z0-9]+)*)';
+
+    public function __construct(private StudioRecordStore $store) {}
+
+    public function register(): void
+    {
+        add_action('rest_api_init', [$this, 'registerRoutes']);
+    }
+
+    public function registerRoutes(): void
+    {
+        $this->route('/studio/templates', 'GET', 'listTemplates');
+        $this->route('/studio/templates/' . self::ID, 'GET', 'loadTemplate');
+        $this->route('/studio/templates/' . self::ID, 'PUT', 'saveTemplate');
+        $this->route('/studio/templates/' . self::ID, 'DELETE', 'removeTemplate');
+        $this->route('/studio/templates/' . self::ID . '/publish', 'PUT', 'publishTemplate');
+        $this->route('/studio/foundation-profile', 'GET', 'loadProfile');
+        $this->route('/studio/foundation-profile', 'PUT', 'saveProfile');
+        $this->route('/studio/foundation-profile/publish', 'PUT', 'publishProfile');
+    }
+
+    public function authorize(\WP_REST_Request $request): bool
+    {
+        return current_user_can(PlatformAccess::CAP)
+            && (bool) wp_verify_nonce((string) $request->get_header('X-WP-Nonce'), 'wp_rest');
+    }
+
+    public function listTemplates(): \WP_REST_Response
+    {
+        return $this->guard(function (): \WP_REST_Response {
+            $records = [];
+            foreach ($this->store->templates() as $json) {
+                $record = Validator::template($json, true);
+                if ($record !== null) {
+                    $records[] = $record;
+                }
+            }
+
+            return new \WP_REST_Response($records, 200);
+        });
+    }
+
+    public function loadTemplate(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $id = $this->templateId($request);
+        if ($id === null) {
+            return $this->refuse('That template id is not valid.');
+        }
+
+        return $this->guard(function () use ($id): \WP_REST_Response {
+            $copies = $this->store->read(StudioRecordStore::TEMPLATE_PREFIX . $id);
+
+            return new \WP_REST_Response([
+                'template'  => $this->stored($copies['saved'], static fn(string $j) => Validator::template($j, true)),
+                'published' => $this->stored($copies['published'], static fn(string $j) => Validator::template($j, true)),
+            ], 200);
+        });
+    }
+
+    public function saveTemplate(\WP_REST_Request $request): \WP_REST_Response
+    {
+        return $this->writeTemplate($request, 'saved');
+    }
+
+    public function publishTemplate(\WP_REST_Request $request): \WP_REST_Response
+    {
+        return $this->writeTemplate($request, 'published');
+    }
+
+    public function removeTemplate(\WP_REST_Request $request): \WP_REST_Response
+    {
+        $id = $this->templateId($request);
+        if ($id === null) {
+            return $this->refuse('That template id is not valid.');
+        }
+
+        return $this->guard(fn(): \WP_REST_Response => $this->receipt(
+            $this->store->remove(StudioRecordStore::TEMPLATE_PREFIX . $id)
+        ));
+    }
+
+    public function loadProfile(): \WP_REST_Response
+    {
+        return $this->guard(function (): \WP_REST_Response {
+            $copies = $this->store->read(StudioRecordStore::PROFILE_KEY);
+
+            return new \WP_REST_Response([
+                'profile'   => $this->stored($copies['saved'], [Validator::class, 'profile']),
+                'published' => $this->stored($copies['published'], [Validator::class, 'profile']),
+            ], 200);
+        });
+    }
+
+    public function saveProfile(\WP_REST_Request $request): \WP_REST_Response
+    {
+        return $this->writeProfile($request, 'saved');
+    }
+
+    public function publishProfile(\WP_REST_Request $request): \WP_REST_Response
+    {
+        return $this->writeProfile($request, 'published');
+    }
+
+    private function route(string $path, string $method, string $callback): void
+    {
+        register_rest_route('qsd/v1', $path, [
+            'methods'             => $method,
+            'callback'            => [$this, $callback],
+            'permission_callback' => [$this, 'authorize'],
+        ]);
+    }
+
+    private function writeTemplate(\WP_REST_Request $request, string $slot): \WP_REST_Response
+    {
+        $id     = $this->templateId($request);
+        $json   = (string) $request->get_body();
+        $record = Validator::template($json);
+        if ($id === null || $record === null || $record->id !== $id) {
+            return $this->refuse('That template could not be accepted.');
+        }
+
+        return $this->guard(fn(): \WP_REST_Response => $this->receipt(
+            $this->store->put(StudioRecordStore::TEMPLATE_PREFIX . $id, $slot, $json)
+        ));
+    }
+
+    private function writeProfile(\WP_REST_Request $request, string $slot): \WP_REST_Response
+    {
+        $json = (string) $request->get_body();
+        if (Validator::profile($json) === null) {
+            return $this->refuse('Those colours could not be accepted.');
+        }
+
+        return $this->guard(fn(): \WP_REST_Response => $this->receipt(
+            $this->store->put(StudioRecordStore::PROFILE_KEY, $slot, $json)
+        ));
+    }
+
+    /** From the URL only: a JSON body's own `id` would otherwise take precedence. */
+    private function templateId(\WP_REST_Request $request): ?string
+    {
+        $id = (string) ($request->get_url_params()['id'] ?? '');
+
+        return Validator::isTemplateId($id) ? $id : null;
+    }
+
+    /** A copy that no longer validates is an error, never "nothing stored". */
+    private function stored(?string $json, callable $validate): ?\stdClass
+    {
+        if ($json === null) {
+            return null;
+        }
+
+        return $validate($json) ?? throw new StudioStorageFailure('The stored record is damaged and was left untouched.');
+    }
+
+    private function receipt(int $revision): \WP_REST_Response
+    {
+        return new \WP_REST_Response(['persisted' => true, 'revision' => $revision], 200);
+    }
+
+    private function refuse(string $message): \WP_REST_Response
+    {
+        return new \WP_REST_Response(['success' => false, 'message' => $message], 400);
+    }
+
+    /** @param \Closure(): \WP_REST_Response $action */
+    private function guard(\Closure $action): \WP_REST_Response
+    {
+        try {
+            return $action();
+        } catch (StudioStorageFailure $failure) {
+            return new \WP_REST_Response(['success' => false, 'message' => $failure->getMessage()], 500);
+        }
+    }
+}

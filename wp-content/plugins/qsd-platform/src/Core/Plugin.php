@@ -8,9 +8,12 @@ use QSD\Platform\Modules\AdminStation\AdminStationAuth;
 use QSD\Platform\Modules\AdminStation\AdminStationModule;
 use QSD\Platform\Modules\Service\ServiceModule;
 use QSD\Platform\Modules\Settings\SettingsModule;
+use QSD\Platform\Modules\StudioHost\Http\StudioMediaController;
+use QSD\Platform\Modules\StudioHost\Http\StudioRecordController;
 use QSD\Platform\Modules\StudioHost\Http\StudioStorageController;
 use QSD\Platform\Modules\StudioHost\StudioAssetGateway;
 use QSD\Platform\Modules\StudioHost\StudioHostModule;
+use QSD\Platform\Modules\StudioHost\StudioRecordStore;
 use QSD\Platform\Modules\StudioHost\StudioStorage;
 use QSD\Platform\PlatformIdentifier\PlatformIdentifierStation;
 
@@ -52,6 +55,8 @@ final class Plugin
         (new StudioHostModule())->register();
         (new StudioAssetGateway())->register();
         (new StudioStorageController(new StudioStorage()))->register();
+        (new StudioRecordController(new StudioRecordStore()))->register();
+        (new StudioMediaController())->register();
 
         add_action('rest_api_init', [self::class, 'registerCoreRoutes']);
     }

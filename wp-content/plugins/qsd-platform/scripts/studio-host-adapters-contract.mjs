@@ -1,0 +1,91 @@
+// The script QSD adds to /studio/ for WEX: what it puts on wexStudioHostOptions,
+// what it requests, and how it treats the two template-picture events.
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Window } from 'happy-dom';
+
+const source = readFileSync(new URL('../app/modules/studio-host/js/studio-host-adapters.js', import.meta.url), 'utf8');
+const window = new Window();
+const { document, CustomEvent, FormData } = window;
+
+const calls = [];
+const alerts = [];
+let reply = { ok: true, body: {} };
+const fetch = async (url, options) => {
+  calls.push({ url, ...options });
+  const current = reply;
+  return { ok: current.ok, json: async () => current.body };
+};
+window.alert = (message) => alerts.push(message);
+window.QSDStudioConfig = { apiRoot: 'https://qsd.test/wp-json/qsd/v1/studio/', nonce: 'n1' };
+const binding = { source: 'profile.logo', target: 'imageUrl' };
+const scope = { wexStudioHostOptions: { logoImageBinding: binding } };
+new Function('window', 'document', 'fetch', 'FormData', 'globalThis', source)(window, document, fetch, FormData, scope);
+
+const { templateAdapter, foundationProfileAdapter, logoImageBinding } = scope.wexStudioHostOptions;
+assert.equal(logoImageBinding, binding, 'the logo binding is preserved');
+
+const template = { id: 'header', roots: [{ settings: {} }] };
+reply = { ok: true, body: { persisted: true, revision: 1 } };
+assert.deepEqual(await templateAdapter.save(template), { persisted: true, revision: 1 });
+await templateAdapter.publish(template);
+await templateAdapter.load('header');
+await templateAdapter.list();
+await templateAdapter.remove('header');
+await foundationProfileAdapter.load();
+await foundationProfileAdapter.save({ colours: {} });
+await foundationProfileAdapter.publish({ colours: {} });
+assert.deepEqual(calls.map((c) => `${c.method} ${c.url.split('/studio/')[1]}`), [
+  'PUT templates/header', 'PUT templates/header/publish', 'GET templates/header', 'GET templates',
+  'DELETE templates/header', 'GET foundation-profile', 'PUT foundation-profile', 'PUT foundation-profile/publish',
+]);
+assert.ok(calls.every((c) => c.headers['X-WP-Nonce'] === 'n1'), 'every request carries the nonce');
+assert.equal(calls[0].body, JSON.stringify(template));
+
+reply = { ok: false, body: { message: 'Refused.' } };
+await assert.rejects(templateAdapter.save(template), /Refused/);
+await assert.rejects(foundationProfileAdapter.publish({}), /Refused/);
+reply = { ok: true, body: null };
+await assert.rejects(templateAdapter.load('header'), 'an unreadable answer rejects');
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const fire = (name, detail) => {
+  const event = new CustomEvent(name, { bubbles: true, cancelable: true, detail });
+  document.body.dispatchEvent(event);
+  return event;
+};
+const chosen = [];
+const choose = (picture) => { chosen.push(picture); return true; };
+
+calls.length = 0;
+assert.equal(fire('wex:admin-media-pick', { field: 'x' }).defaultPrevented, false, 'events without choose are ignored');
+fire('wex:admin-media-files', { field: 'x', files: [new window.File(['a'], 'a.png')] });
+await settle();
+assert.equal(calls.length, 0);
+
+reply = { ok: true, body: { src: 'https://qsd.test/uploads/qsd-studio/a.png' } };
+fire('wex:admin-media-files', { files: [new window.File(['a'], 'a.png')], choose });
+await settle(); await settle();
+assert.deepEqual(chosen, [{ src: 'https://qsd.test/uploads/qsd-studio/a.png', alt: '' }]);
+assert.equal(calls[0].method, 'POST');
+assert.equal(calls[0].headers['Content-Type'], undefined, 'the browser sets the upload boundary');
+
+reply = { ok: false, body: { message: 'Too large.' } };
+fire('wex:admin-media-files', { files: [new window.File(['a'], 'a.png')], choose });
+await settle(); await settle();
+assert.equal(chosen.length, 1, 'a failed upload chooses nothing');
+assert.match(alerts.at(-1), /Too large/);
+
+reply = { ok: true, body: [{ src: 'https://qsd.test/uploads/qsd-studio/b.png' }] };
+assert.equal(fire('wex:admin-media-pick', { choose }).defaultPrevented, true);
+await settle(); await settle();
+const dialog = document.querySelector('dialog');
+assert.ok(dialog.querySelector('input[type=file]'), 'the library also offers upload');
+assert.equal(dialog.querySelector('[style]'), null, 'no inline styles');
+dialog.querySelector('li button').click();
+assert.equal(chosen.at(-1).src, 'https://qsd.test/uploads/qsd-studio/b.png');
+assert.equal(document.querySelector('dialog'), null, 'choosing closes the library');
+
+await window.happyDOM.close();
+console.log('Studio host adapter contract passed.');

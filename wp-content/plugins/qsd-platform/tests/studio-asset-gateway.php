@@ -229,6 +229,12 @@ echo "\n4) an authorized caller with a verified release gets the bundle enqueued
     );
 
     $hostOptions = extract_inline_json($__inlineScripts['qsd-studio-config'], 'globalThis.wexStudioHostOptions = ');
+    $inline = $__inlineScripts['qsd-studio-config'];
+    check_studio_asset(
+        strpos($inline, 'templateAdapter') > strpos($inline, 'globalThis.wexStudioHostOptions = {"logoImageBinding"'),
+        'the storage adapters are added after the logo options, on the handle the WEX entry depends on'
+    );
+    check_studio_asset(!str_contains($inline, '</script'), 'the inline adapter script cannot close its own tag');
     check_studio_asset(
         is_array($hostOptions) && ($hostOptions['logoImageBinding'] ?? null) === ['source' => 'profile.logo', 'target' => 'imageUrl'],
         'the WEX host options declare the profile.logo -> imageUrl binding',
