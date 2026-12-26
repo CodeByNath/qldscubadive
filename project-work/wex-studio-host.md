@@ -1,8 +1,8 @@
 # QSD Studio — website persistence integration
 
-Status: BUILDER ACTION REQUIRED
+Status: AWAITING REVIEWER REVIEW
 Phase: 2 — guarded staging validation (source correction reviewed)
-Actor: BUILDER:CODER
+Actor: REVIEWER
 Owner approval: 26 December 2026 — one package, reuse existing infrastructure; QSD only, staging only.
 
 ## Reviewer decision — 27 December 2026
@@ -15,3 +15,21 @@ Owner approval: 26 December 2026 — one package, reuse existing infrastructure;
 2. Before exercising large records check real WordPress/PHP effective memory limit and baseline headroom, DB engine/limits, option-table/GET_LOCK behavior and configured HTTPS uploads via existing authorized staging diagnostics; no credentials or host config changes. Measure maximum allowed list/response with isolated test records; prove list memory is bounded even when a concurrent writer changes batches (or fail closed), limits serialize across separate real DB connections, locks release on failures, original non-Studio data unchanged. Use only uniquely identified test data, never overwrite Owner content. If current limits exceed real host headroom or any safeguard fails, report bounded correction; do not raise host limits. Verify failure after recovery-row write/before primary CAS and before delete CAS preserves last-good saved/published and do not advertise lossless history if a recovery copy can be lost; record/resolve any failure before final acceptance.
 3. Verify actual WEX editor, not only REST stubs: Header with untouched Div, content with quotes/backslash/emoji/literal markup; refresh and another browser/session; independent saved vs published record; reusable component/new page/template, list/rename/duplicate/delete; Foundation changed/custom/reset; upload and native library choose, confirmed public-by-URL notice/cancel, real stable HTTPS loads, failed upload and rejected writes retain editor state, correct nonce/capability and site isolation (explicitly distinguish test doubles vs actual environments). Preserve Account logo, /station/, identity and Service event boundaries. Do not claim nonexistent second-business test; report precise limits and evidence. Large preview at natural size is documented host UI limitation, WEX design work separate.
 4. Keep existing topic and same active work file. Confirm npm test + docs:check and CI/runtime separately; update roadmap/Code Map accurately (including real status, limits and recovery), report each check as proven/failed/not run, exact SHA and artifacts. If authenticated browser or SSH unavailable, report the specific missing capability and leave final acceptance pending; no asking Owner into wp-admin, no placeholder proof. Set AWAITING REVIEWER REVIEW after handoff and stop. No public routing/rendering/CSS kits, linked components, forms or business-data expansion.
+
+## Builder staging handoff (27 December 2026)
+
+**Deployed:** `staging` fast-forwarded `e88b69b` → `1c0cb17be285d7268f28b5f0622e85cb4ea00b42`. [CI run 51959794595](https://github.com/CodeByNath/qldscubadive/actions/runs/51959794595): `test` (job 160650212543) and `deploy-staging` (job 160650518984) succeeded; artifact `dist` 17917090514. `main`, workflow and WEX unchanged.
+
+**New candidate, not deployed:** `wex-studio-staging-package` at `9b7d19f3ad532b965ca08df1c89d63281718c6a2`. A safeguard **failed** at `1c0cb17`: with a writer between list batches, a real database returned 40 records / 5.08 MiB past the 4 MiB limit. It now fails closed (500, retry). A failed delete now keeps the recovery copy. Recovery is documented as best effort: a failed save leaves saved/published intact but loses the older copy. `npm test` 28/28 and docs:check pass; no CI on topic pushes.
+
+**Staging, proven (signed out only):** new routes answer 401 (unknown route 404) for GET, PUT, publish, DELETE and media; bad nonce 403; `/studio/` and `/station/` 200, no config or adapters in the page; site and home URL are https.
+
+**Staging, not run:** release >=515 and diagnostic values (the `deploy-staging` step log needs a GitHub sign-in); signed-in `/studio/` and every editor, colour, picture and notice check; second browser; Account logo and Service events; memory limit and headroom, DB engine and limits, `GET_LOCK`, upload base, list memory, concurrency and failure points. Missing: a signed-in browser and SSH. Existing diagnostics report none of the server facts.
+
+**Local lab only** (WordPress 7.2, MariaDB 11.8.9, PHP 8.5.8, 128M, six workers, outbound HTTP blocked, made-up release):
+- Proven at `1c0cb17`: signed-out/subscriber/nonce refusals; exact round-trip (`{}`, quotes, backslash, emoji, markup); second session; separate published; list/duplicate/rename/delete; colour edit/reset; rejects keep last good; no non-Studio option changed; real upload/library/refusals; http address refused; adapters printed before entry and working; 8 rounds of 6 simultaneous creates at 199, one passed each; held lock fails closed after 5 s; 4 MiB cap; full list peak 54.4 MiB (empty 6 MiB).
+- Failed at `1c0cb17`, proven fixed with the `9b7d19f` store: list across batches.
+
+**Not testable here:** a second business (one site), the WEX editor.
+
+**For Reviewer:** (1) review `9b7d19f` before any further staging move; (2) decide how to get server facts: a signed-in session, or an assigned extension of the existing CLI diagnostic (its output is public, and CLI PHP limits can differ from web). Final acceptance stays pending. Drive handover not read or updated.
