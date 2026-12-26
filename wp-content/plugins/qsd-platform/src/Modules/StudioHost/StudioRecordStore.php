@@ -3,31 +3,45 @@
 namespace QSD\Platform\Modules\StudioHost;
 
 /**
- * StudioRecordStore — where the Studio's templates and Foundation colours live:
- * one row per record in this site's own options table (`autoload = no`), so the
- * business scope is the site itself and no browser value can widen it. Drafts
- * are never web-addressable.
+ * StudioRecordStore — where the Studio's templates and Foundation colours live,
+ * in this site's own options table (`autoload = no`), so the business scope is
+ * the site itself and no browser value can widen it. Drafts are never
+ * web-addressable.
  *
- * A row holds an envelope `{revision, saved, published, previous}`. `saved` and
- * `published` are the exact request bytes, kept as strings and never re-encoded;
- * metadata stays outside them. The envelope is ASCII-escaped JSON, so emoji and
- * slashes survive any table charset.
+ * A record's row is `{revision, saved, published}`. `saved` and `published` are
+ * the exact request bytes, kept as strings; the envelope is ASCII-escaped, so
+ * emoji and slashes survive any table charset.
  *
- * Writes are a `$wpdb` compare-and-swap on the whole prior value (the Account
- * repository's pattern), so a write lands completely or not at all and
- * `revision` only rises. Removal keeps the row as a tombstone for that reason.
+ * Every write runs under one per-site database lock, so the limits hold between
+ * concurrent writers, and is still a compare-and-swap on the prior bytes. A row
+ * that does not validate, or names another template, is never overwritten.
  *
- * Recovery: `previous.saved` / `previous.published` hold the version each last
- * write replaced. There is no API for them; an administrator restores one from
- * the database. Removal is permanent and clears them.
+ * Limits come from measurement: validating and re-encoding the densest legal
+ * template costs PHP about 11.5 bytes of memory per byte, so 4 MiB of live
+ * envelopes keeps the unpaginated list near 46 MiB.
+ *
+ * Removal keeps a small tombstone so revisions only rise; an id that never
+ * existed leaves nothing behind.
+ *
+ * Recovery: a separate `qsd_studio_prev:` row holds the copy each last write
+ * replaced. No route reads it; an administrator restores it from the database.
+ * Removal deletes it.
  */
 final class StudioRecordStore
 {
     public const TEMPLATE_PREFIX = 'qsd_studio_template:';
     public const PROFILE_KEY     = 'qsd_studio_foundation_profile';
-    public const MAX_TEMPLATES   = 500;
+    public const PREVIOUS_PREFIX = 'qsd_studio_prev:';
 
-    private const MAX_ATTEMPTS = 40;
+    public const MAX_RECORD_BYTES = 262_144;
+    public const MAX_LIVE_BYTES   = 4_194_304;
+    public const MAX_TEMPLATES    = 200;
+
+    private const BATCH        = 20;
+    private const LOCK_SECONDS = 5;
+
+    /** How a tombstone envelope reads. Payload quotes are escaped, so no payload can look like this. */
+    private const TOMBSTONE = '"saved":null,"published":null}';
 
     /** @return array{saved: ?string, published: ?string} */
     public function read(string $key): array
@@ -40,63 +54,131 @@ final class StudioRecordStore
     /** Replace the saved or published copy. @return int the new revision */
     public function put(string $key, string $slot, string $json): int
     {
-        return $this->commit($key, static function (array $envelope) use ($slot, $json): array {
-            if ($envelope[$slot] !== null) {
-                $envelope['previous'][$slot] = $envelope[$slot];
-            }
-            $envelope[$slot] = $json;
+        if (strlen($json) > self::MAX_RECORD_BYTES) {
+            throw new StudioStorageFailure('That record is too large to store.');
+        }
 
-            return $envelope;
+        return $this->locked(function () use ($key, $slot, $json): int {
+            [$envelope, $raw] = $this->fetch($key);
+            $next = $envelope;
+            $next[$slot] = $json;
+            $next['revision']++;
+            $encoded = $this->encode($next);
+
+            if (str_starts_with($key, self::TEMPLATE_PREFIX)) {
+                $this->assertWithinLimits($envelope, (string) $raw, $encoded);
+            }
+            if ($envelope[$slot] !== null) {
+                $this->keepPrevious($key, $slot, $envelope[$slot]);
+            }
+            $this->swap($key, $raw, $encoded);
+
+            return $next['revision'];
         });
     }
 
-    /** Delete both copies of one record. @return int the new revision */
+    /** Delete both copies of one record. @return int the record's revision */
     public function remove(string $key): int
     {
-        return $this->commit($key, static fn(array $envelope): array => [
-            'revision'  => $envelope['revision'],
-            'saved'     => null,
-            'published' => null,
-            'previous'  => [],
-        ]);
+        return $this->locked(function () use ($key): int {
+            global $wpdb;
+            [$envelope, $raw] = $this->fetch($key);
+            if ($envelope['saved'] === null && $envelope['published'] === null) {
+                return $envelope['revision'];
+            }
+            $deleted = $wpdb->query($wpdb->prepare(
+                "DELETE FROM {$wpdb->options} WHERE option_name = %s",
+                self::PREVIOUS_PREFIX . $key
+            ));
+            if ($deleted === false) {
+                throw new StudioStorageFailure('The record could not be deleted.');
+            }
+            $revision = $envelope['revision'] + 1;
+            $this->swap($key, $raw, $this->encode(['revision' => $revision, 'saved' => null, 'published' => null]));
+
+            return $revision;
+        });
     }
 
     /**
-     * Every template's saved copy (published when never saved). A damaged row is
-     * left out rather than hiding the rest.
+     * Every live template's saved copy (published when never saved), read in
+     * batches. A damaged row is left out rather than hiding the rest.
      *
-     * @return string[] exact stored JSON
+     * @return \Generator<int, string> exact stored JSON
      */
-    public function templates(): array
-    {
-        $records = [];
-        foreach ($this->templateRows() as $raw) {
-            $envelope = $this->decode($raw);
-            $json     = $envelope === null ? null : ($envelope['saved'] ?? $envelope['published']);
-            if ($json !== null) {
-                $records[] = $json;
-            }
-        }
-
-        return $records;
-    }
-
-    /** @return string[] raw envelopes */
-    private function templateRows(): array
+    public function templates(): \Generator
     {
         global $wpdb;
-        $rows = $wpdb->get_col($wpdb->prepare(
-            "SELECT option_value FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_name",
-            $wpdb->esc_like(self::TEMPLATE_PREFIX) . '%'
-        ));
-        if ($wpdb->last_error !== '') {
-            throw new StudioStorageFailure('The templates could not be read.');
-        }
-
-        return $rows;
+        $after = self::TEMPLATE_PREFIX;
+        $seen  = 0;
+        do {
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT option_name, option_value FROM {$wpdb->options}
+                  WHERE option_name LIKE %s AND option_name > %s AND option_value NOT LIKE %s
+                  ORDER BY option_name LIMIT %d",
+                $wpdb->esc_like(self::TEMPLATE_PREFIX) . '%',
+                $after,
+                '%' . $wpdb->esc_like(self::TOMBSTONE),
+                self::BATCH
+            ));
+            if ($wpdb->last_error !== '' || !is_array($rows)) {
+                throw new StudioStorageFailure('The templates could not be read.');
+            }
+            foreach ($rows as $row) {
+                $after    = (string) $row->option_name;
+                $envelope = $this->decode($after, (string) $row->option_value);
+                $json     = $envelope === null ? null : ($envelope['saved'] ?? $envelope['published']);
+                if ($json !== null && ++$seen <= self::MAX_TEMPLATES) {
+                    yield $json;
+                }
+            }
+        } while (count($rows) === self::BATCH);
     }
 
-    /** @return array{0: array<string, mixed>, 1: ?string} [envelope, exact stored bytes or null] */
+    /** Growth past either limit is refused; shrinking or rewriting at the limit is not. */
+    private function assertWithinLimits(array $envelope, string $raw, string $encoded): void
+    {
+        global $wpdb;
+        $creating = $envelope['saved'] === null && $envelope['published'] === null;
+        if (!$creating && strlen($encoded) <= strlen($raw)) {
+            return;
+        }
+        $live = $wpdb->get_row($wpdb->prepare(
+            "SELECT COUNT(*) AS records, COALESCE(SUM(OCTET_LENGTH(option_value)), 0) AS bytes
+               FROM {$wpdb->options} WHERE option_name LIKE %s AND option_value NOT LIKE %s",
+            $wpdb->esc_like(self::TEMPLATE_PREFIX) . '%',
+            '%' . $wpdb->esc_like(self::TOMBSTONE)
+        ));
+        if ($wpdb->last_error !== '' || $live === null) {
+            throw new StudioStorageFailure('The storage limit could not be checked.');
+        }
+        if ($creating && (int) $live->records >= self::MAX_TEMPLATES) {
+            throw new StudioStorageFailure('The template limit has been reached. Delete a template first.');
+        }
+        $total = (int) $live->bytes - ($creating ? 0 : strlen($raw)) + strlen($encoded);
+        if ($total > self::MAX_LIVE_BYTES) {
+            throw new StudioStorageFailure('Template storage is full. Delete or shrink a template first.');
+        }
+    }
+
+    private function keepPrevious(string $key, string $slot, string $json): void
+    {
+        global $wpdb;
+        $name = self::PREVIOUS_PREFIX . $key;
+        $raw  = $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", $name));
+        if ($wpdb->last_error !== '') {
+            throw new StudioStorageFailure('The record could not be read.');
+        }
+        $previous = $raw === null ? [] : json_decode((string) $raw, true);
+        $previous = is_array($previous) ? $previous : [];
+        $previous[$slot] = $json;
+        $encoded = $this->encode($previous);
+        if ($encoded !== $raw) {
+            $this->swap($name, $raw === null ? null : (string) $raw, $encoded);
+        }
+    }
+
+    /** @return array{0: array{revision: int, saved: ?string, published: ?string}, 1: ?string} [envelope, exact stored bytes or null] */
     private function fetch(string $key): array
     {
         global $wpdb;
@@ -109,9 +191,9 @@ final class StudioRecordStore
             throw new StudioStorageFailure('The record could not be read.');
         }
         if ($raw === null) {
-            return [['revision' => 0, 'saved' => null, 'published' => null, 'previous' => []], null];
+            return [['revision' => 0, 'saved' => null, 'published' => null], null];
         }
-        $envelope = $this->decode((string) $raw);
+        $envelope = $this->decode($key, (string) $raw);
         if ($envelope === null) {
             throw new StudioStorageFailure('The stored record is damaged and was left untouched.');
         }
@@ -119,64 +201,85 @@ final class StudioRecordStore
         return [$envelope, (string) $raw];
     }
 
-    /** @return array<string, mixed>|null */
-    private function decode(string $raw): ?array
+    /** Null unless the envelope is well formed and each copy is a valid record belonging to this key. */
+    private function decode(string $key, string $raw): ?array
     {
         $envelope = json_decode($raw, true);
-        $valid    = is_array($envelope)
-            && is_int($envelope['revision'] ?? null)
-            && is_array($envelope['previous'] ?? null)
-            && array_key_exists('saved', $envelope) && ($envelope['saved'] === null || is_string($envelope['saved']))
-            && array_key_exists('published', $envelope) && ($envelope['published'] === null || is_string($envelope['published']));
-
-        return $valid ? $envelope : null;
-    }
-
-    /** @param \Closure(array<string, mixed>): array<string, mixed> $mutate */
-    private function commit(string $key, \Closure $mutate): int
-    {
-        global $wpdb;
-
-        for ($attempt = 0; $attempt < self::MAX_ATTEMPTS; $attempt++) {
-            [$envelope, $raw] = $this->fetch($key);
-            $next = $mutate($envelope);
-            // Only a template coming into being counts; tombstones never use up the limit.
-            if (str_starts_with($key, self::TEMPLATE_PREFIX)
-                && $envelope['saved'] === null && $envelope['published'] === null
-                && ($next['saved'] !== null || $next['published'] !== null)
-                && count($this->templates()) >= self::MAX_TEMPLATES
-            ) {
-                throw new StudioStorageFailure('The template limit has been reached.');
+        if (!is_array($envelope)
+            || array_keys($envelope) !== ['revision', 'saved', 'published']
+            || !is_int($envelope['revision']) || $envelope['revision'] < 1
+        ) {
+            return null;
+        }
+        foreach ([$envelope['saved'], $envelope['published']] as $json) {
+            if ($json !== null && !(is_string($json) && $this->belongs($key, $json))) {
+                return null;
             }
-            $next['revision'] = $envelope['revision'] + 1;
-            $encoded = json_encode($next);
-            if ($encoded === false) {
-                throw new StudioStorageFailure('The record could not be encoded.');
-            }
-
-            $affected = $raw === null
-                ? $wpdb->query($wpdb->prepare(
-                    "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
-                    $key,
-                    $encoded
-                ))
-                : $wpdb->query($wpdb->prepare(
-                    "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND BINARY option_value = %s",
-                    $encoded,
-                    $key,
-                    $raw
-                ));
-
-            if ($affected === 1) {
-                return $next['revision'];
-            }
-            if ($affected === false) {
-                throw new StudioStorageFailure('The record could not be written.');
-            }
-
-            usleep(random_int(500, 20000)); // Lost the race: retry against the fresh row.
         }
 
-        throw new StudioStorageFailure('The record is busy. Please try again.');
+        return $envelope;
+    }
+
+    private function belongs(string $key, string $json): bool
+    {
+        if (strlen($json) > self::MAX_RECORD_BYTES) {
+            return false;
+        }
+        if ($key === self::PROFILE_KEY) {
+            return StudioRecordValidator::profile($json) !== null;
+        }
+        $record = StudioRecordValidator::template($json, true);
+
+        return $record !== null && self::TEMPLATE_PREFIX . $record->id === $key;
+    }
+
+    private function encode(array $value): string
+    {
+        $encoded = json_encode($value);
+        if ($encoded === false) {
+            throw new StudioStorageFailure('The record could not be encoded.');
+        }
+
+        return $encoded;
+    }
+
+    private function swap(string $name, ?string $raw, string $encoded): void
+    {
+        global $wpdb;
+        $affected = $raw === null
+            ? $wpdb->query($wpdb->prepare(
+                "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+                $name,
+                $encoded
+            ))
+            : $wpdb->query($wpdb->prepare(
+                "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND BINARY option_value = %s",
+                $encoded,
+                $name,
+                $raw
+            ));
+        if ($affected !== 1) {
+            throw new StudioStorageFailure('The record could not be written.');
+        }
+    }
+
+    /**
+     * @template T
+     * @param \Closure(): T $action
+     * @return T
+     */
+    private function locked(\Closure $action): mixed
+    {
+        global $wpdb;
+        // MySQL lock names are server-wide and at most 64 characters.
+        $lock = 'qsd_studio_' . md5((defined('DB_NAME') ? DB_NAME : '') . $wpdb->options);
+        if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, self::LOCK_SECONDS)) !== 1) {
+            throw new StudioStorageFailure('Studio storage is busy. Please try again.');
+        }
+        try {
+            return $action();
+        } finally {
+            $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
     }
 }

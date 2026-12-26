@@ -32,33 +32,80 @@ final class StudioWpdb
     public array $rows = [];
     public bool $failWrites = false;
     public bool $failReads = false;
+    public bool $locked = false;
+    /** Runs once, in the middle of the next record write. */
+    public ?Closure $duringWrite = null;
 
     public function prepare(string $query, mixed ...$args): array { return [$query, $args]; }
     public function esc_like(string $text): string { return addcslashes($text, '_%\\'); }
 
     public function get_var(array $query): ?string
     {
+        if (str_starts_with($query[0], 'SELECT GET_LOCK')) {
+            if ($this->locked) {
+                return '0';
+            }
+            $this->locked = true;
+            return '1';
+        }
         $this->last_error = $this->failReads ? 'gone away' : '';
         return $this->failReads ? null : ($this->rows[$query[1][0]] ?? null);
     }
 
-    public function get_col(array $query): array
+    /** @return array<string, string> live template rows, by name */
+    private function live(string $like, string $notLike): array
+    {
+        $prefix = stripcslashes(substr($like, 0, -1));
+        $tail = stripcslashes(substr($notLike, 1));
+        $rows = array_filter(
+            $this->rows,
+            static fn(string $value, string $name): bool => str_starts_with($name, $prefix) && !str_ends_with($value, $tail),
+            ARRAY_FILTER_USE_BOTH
+        );
+        ksort($rows);
+        return $rows;
+    }
+
+    public function get_results(array $query): array
     {
         $this->last_error = $this->failReads ? 'gone away' : '';
         if ($this->failReads) {
             return [];
         }
-        $prefix = stripcslashes(substr($query[1][0], 0, -1));
-        $rows = array_filter($this->rows, static fn(string $name): bool => str_starts_with($name, $prefix), ARRAY_FILTER_USE_KEY);
-        ksort($rows);
-        return array_values($rows);
+        [$like, $after, $notLike, $limit] = $query[1];
+        $out = [];
+        foreach ($this->live($like, $notLike) as $name => $value) {
+            if (strcmp($name, $after) > 0 && count($out) < $limit) {
+                $out[] = (object) ['option_name' => $name, 'option_value' => $value];
+            }
+        }
+        return $out;
+    }
+
+    public function get_row(array $query): ?object
+    {
+        $rows = $this->live(...$query[1]);
+        return (object) ['records' => (string) count($rows), 'bytes' => (string) array_sum(array_map('strlen', $rows))];
     }
 
     public function query(array $query): int|false
     {
         [$sql, $args] = $query;
+        if (str_starts_with($sql, 'SELECT RELEASE_LOCK')) {
+            $this->locked = false;
+            return 1;
+        }
         if ($this->failWrites) {
             return false;
+        }
+        if (str_starts_with($sql, 'DELETE')) {
+            $had = isset($this->rows[$args[0]]);
+            unset($this->rows[$args[0]]);
+            return $had ? 1 : 0;
+        }
+        if ($hook = $this->duringWrite) {
+            $this->duringWrite = null;
+            $hook();
         }
         if (str_starts_with($sql, 'INSERT IGNORE')) {
             [$name, $value] = $args;
@@ -135,7 +182,7 @@ $later = $make('header', 'Changed');
 $controller->saveTemplate($put('header', $later));
 $loaded = $controller->loadTemplate($get('header'))->data;
 check($same($loaded['template'], $later) && $same($loaded['published'], $first), 'a later save leaves published alone');
-check(json_decode($wpdb->rows['qsd_studio_template:header'], true)['previous']['saved'] === $first, 'the replaced version is kept for recovery');
+check(json_decode($wpdb->rows['qsd_studio_prev:qsd_studio_template:header'], true)['saved'] === $first, 'the replaced version is kept for recovery');
 
 $other = $make('header-el-abcdefghijklmnop', 'Copy', ',"name":"Second header"');
 $controller->saveTemplate($put('header-el-abcdefghijklmnop', $other));
@@ -189,19 +236,88 @@ check($controller->loadTemplate($get('header'))->data === ['template' => null, '
 check($same($controller->loadTemplate($get('header-el-abcdefghijklmnop'))->data['template'], $other), 'the other template is untouched');
 check($controller->saveTemplate($put('header', $later))->data['revision'] === 5, 'revisions keep rising after delete');
 
+echo "\nunknown, repeated and concurrent operations\n";
+$rows = $wpdb->rows;
+check($controller->removeTemplate($get('never-was'))->data === ['persisted' => true, 'revision' => 0] && $wpdb->rows === $rows, 'deleting an unknown id stores nothing');
+$controller->saveTemplate($put('gone', $make('gone')));
+$controller->removeTemplate($get('gone'));
+$rows = $wpdb->rows;
+check($controller->removeTemplate($get('gone'))->data['revision'] === 2 && $wpdb->rows === $rows, 'deleting twice changes nothing and keeps the revision');
+check(!isset($wpdb->rows['qsd_studio_prev:qsd_studio_template:gone']), 'deletion leaves no recovery copy');
+$inner = null;
+$wpdb->duringWrite = static function () use ($controller, $put, $make, &$inner): void {
+    $inner = $controller->saveTemplate($put('second', $make('second')));
+};
+check($controller->saveTemplate($put('third', $make('third')))->status === 200 && $inner->status === 500 && !isset($wpdb->rows['qsd_studio_template:second']), 'a concurrent create cannot pass while another holds the lock');
+check($wpdb->locked === false, 'the lock is released');
+
+echo "\nlimits and damaged rows\n";
 $kept = $wpdb->rows;
-$live = json_encode(['revision' => 1, 'saved' => '{}', 'published' => null, 'previous' => []]);
-$dead = json_encode(['revision' => 2, 'saved' => null, 'published' => null, 'previous' => []]);
+$envelope = static fn(string $id, ?string $json): string => json_encode(['revision' => 1, 'saved' => $json, 'published' => null]);
 foreach (range(1, StudioRecordStore::MAX_TEMPLATES) as $n) {
-    $wpdb->rows["qsd_studio_template:dead-{$n}"] = $dead;
+    $wpdb->rows["qsd_studio_template:dead-{$n}"] = $envelope("dead-{$n}", null);
 }
 check($controller->saveTemplate($put('fresh', $make('fresh')))->status === 200, 'deleted templates do not use up the limit');
+$wpdb->rows = [];
 foreach (range(1, StudioRecordStore::MAX_TEMPLATES) as $n) {
-    $wpdb->rows["qsd_studio_template:live-{$n}"] = $live;
+    $wpdb->rows["qsd_studio_template:live-{$n}"] = $envelope("live-{$n}", $make("live-{$n}"));
 }
-check($controller->saveTemplate($put('extra', $make('extra')))->status === 500, 'a new template past the limit is refused');
-check($controller->saveTemplate($put('header', $first))->status === 200, 'an existing template still saves at the limit');
+check($controller->saveTemplate($put('extra', $make('extra')))->status === 500, 'a new template past the count limit is refused');
+check($controller->saveTemplate($put('live-1', $make('live-1', 'edited')))->status === 200, 'an existing template still saves at the count limit');
+check(count($controller->listTemplates()->data) === StudioRecordStore::MAX_TEMPLATES, 'the list reads every batch');
+
+$big = static function (string $id) use ($make): string {
+    $json = $make($id);
+    return $json . str_repeat(' ', StudioRecordStore::MAX_RECORD_BYTES - strlen($json));
+};
+$wpdb->rows = [];
+$count = 0;
+while ($controller->saveTemplate($put("big-{$count}", $big("big-{$count}")))->status === 200) {
+    $count++;
+}
+$bytes = array_sum(array_map('strlen', array_filter($wpdb->rows, static fn(string $name): bool => str_starts_with($name, 'qsd_studio_template:'), ARRAY_FILTER_USE_KEY)));
+check($count > 0 && $bytes <= StudioRecordStore::MAX_LIVE_BYTES, 'total live storage is capped', [$count, $bytes]);
+check($controller->saveTemplate($put('big-0', $make('big-0')))->status === 200, 'shrinking is allowed when full');
+check($controller->saveTemplate($put('huge', $big('huge') . ' '))->status === 400, 'a record over the size limit is refused');
+
+$good = $make('header');
+foreach ([
+    'a payload for another template' => $envelope('header', $make('footer')),
+    'an invalid payload' => $envelope('header', '{}'),
+    'a zero revision' => json_encode(['revision' => 0, 'saved' => $good, 'published' => null]),
+    'an extra envelope key' => json_encode(['revision' => 1, 'saved' => $good, 'published' => null, 'x' => 1]),
+] as $label => $row) {
+    $wpdb->rows = ['qsd_studio_template:header' => $row];
+    $refused = $controller->loadTemplate($get('header'))->status === 500
+        && $controller->saveTemplate($put('header', $good))->status === 500
+        && $controller->removeTemplate($get('header'))->status === 500;
+    check($refused && $wpdb->rows === ['qsd_studio_template:header' => $row] && $controller->listTemplates()->data === [], "{$label} is never served or overwritten");
+}
 $wpdb->rows = $kept;
+
+echo "\nparity with the WEX schemas\n";
+$node = static fn(string $id, string $type, string $extra = '', string $settings = '{}', string $children = ''): string =>
+    '{"id":"' . $id . '","type":"' . $type . '"' . $extra . ',"settings":' . $settings . ',"children":[' . $children . ']}';
+$deep = $node('el-cccccccccccccccc', 'image', ',"label":"Reef photo","content":{"kind":"static","image":{"src":"https://x.test/a b.webp?v=1","alt":""}}');
+$deep = $node('el-bbbbbbbbbbbbbbbb', 'div', ',"link":"mailto:dive@x.test"', '{"all":{"background":"added-reef-blue","width":"320px"},"desktop":{"gap":"2"},"tablet":{},"mobile":{"height":"50pct"}}', $deep);
+$current = '{"schema":"wex-template-configuration@2","id":"page-el-aaaaaaaaaaaaaaaa","kind":"page","name":"Trips page","roots":['
+    . $node('el-aaaaaaaaaaaaaaaa', 'div', '', '{}', $deep) . ',' . $node('el-dddddddddddddddd', 'div') . ']}';
+$controller->saveTemplate($put('page-el-aaaaaaaaaaaaaaaa', $current));
+$back = $controller->loadTemplate($get('page-el-aaaaaaaaaaaaaaaa'))->data['template'];
+check(json_encode($back, JSON_UNESCAPED_SLASHES) === $current, 'nested, responsive, multi-root @2 round-trips exactly, key for key');
+foreach (['tel:+61.7-(0)', '#prices', 'https://x.test/a?b=1', '/'] as $link) {
+    check(Validator::template(str_replace('mailto:dive@x.test', $link, $current)) !== null, "accepts link {$link}");
+}
+foreach (['//x.test', 'data:text/html,x', 'http:/x', 'has space'] as $link) {
+    check(Validator::template(str_replace('mailto:dive@x.test', $link, $current)) === null, "rejects link {$link}");
+}
+check(Validator::template(str_replace('"mobile":', '"watch":', $current)) === null, 'rejects an unknown device scope');
+check(Validator::template(str_replace('el-cccccccccccccccc', 'el-short', $current)) === null, 'rejects a malformed element id');
+check(Validator::template(str_replace('"Trips page"', '"' . str_repeat('🤿', 41) . '"', $current)) === null, 'counts a name in UTF-16 units, as the browser does');
+$wpdb->rows['qsd_studio_template:old'] = $envelope('old', $old);
+check($same($controller->loadTemplate($get('old'))->data['template'], $old), 'a stored @1 record loads unchanged');
+$foundation = '{"schema":"wex-foundation-profile@1","colours":{"accent":"#0f62fe","dark-grey":"#333333","red-light":"#ffeeee"},"custom":[{"id":"sand","group":"system","name":"Sand","value":"#eeddaa"}]}';
+check(Validator::profile($foundation) !== null && Validator::profile(str_replace('"system"', '"other"', $foundation)) === null, 'Foundation groups follow the schema');
 
 echo "\n5) Foundation colours\n";
 check($controller->loadProfile()->data === ['profile' => null, 'published' => null], 'nothing stored loads as two nulls');

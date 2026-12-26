@@ -10,7 +10,9 @@ use QSD\Platform\Modules\Account\Support\AccountMedia;
  * media rules (content-sniffed JPEG/PNG/GIF/WebP, 5 MB, content-hash names, no
  * SVG) in the Studio's own directory, so no Account record or file is shared.
  * Nothing is ever deleted or overwritten, so a stored address stays valid for
- * any template that uses it.
+ * any template that uses it. A picture is public to anyone with its address.
+ * The address is the one the site itself configures; if that is not https,
+ * nothing is stored and nothing is rewritten.
  */
 class StudioMediaController
 {
@@ -48,6 +50,9 @@ class StudioMediaController
 
     public function upload(\WP_REST_Request $request): \WP_REST_Response
     {
+        if (!$this->hasSecureAddress()) {
+            return $this->unavailable();
+        }
         $stored = $this->media->store((array) ($request->get_file_params()['file'] ?? []));
         if ($stored instanceof \WP_Error) {
             $status = $stored->get_error_code() === 'qsd_account_media_storage' ? 500 : 400;
@@ -55,23 +60,39 @@ class StudioMediaController
             return new \WP_REST_Response(['success' => false, 'message' => $stored->get_error_message()], $status);
         }
 
-        return new \WP_REST_Response(['src' => $this->address($stored['media_id'])], 200);
+        return new \WP_REST_Response(['src' => $this->media->url($stored['media_id'])], 200);
     }
 
     /** Newest first. */
     public function library(): \WP_REST_Response
     {
+        if (!$this->hasSecureAddress()) {
+            return $this->unavailable();
+        }
         $pictures = array_map(
-            fn(string $mediaId): array => ['src' => $this->address($mediaId)],
+            fn(string $mediaId): array => ['src' => $this->media->url($mediaId)],
             array_slice($this->media->ids(), 0, self::MAX_LISTED)
         );
 
         return new \WP_REST_Response($pictures, 200);
     }
 
-    /** WEX accepts only https addresses, whatever scheme the site's upload setting names. */
-    private function address(string $mediaId): string
+    /** WEX accepts only https addresses of at most 2048 characters. */
+    private function hasSecureAddress(): bool
     {
-        return (string) preg_replace('~^http://~i', 'https://', $this->media->url($mediaId));
+        $upload = wp_upload_dir();
+        $sample = $this->media->url(str_repeat('0', 64) . '.webp');
+
+        return empty($upload['error'])
+            && strlen($sample) <= 2048
+            && preg_match('~^https://[^\s/?#]+/~i', $sample) === 1;
+    }
+
+    private function unavailable(): \WP_REST_Response
+    {
+        return new \WP_REST_Response(
+            ['success' => false, 'message' => 'This site has no secure (https) address for pictures.'],
+            500
+        );
     }
 }

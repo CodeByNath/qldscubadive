@@ -3,7 +3,8 @@
  * colour storage, and the two template-picture events. Runs before the WEX entry
  * script, after window.QSDStudioConfig and globalThis.wexStudioHostOptions.
  * Every failure rejects, so the Studio keeps the user's changes on screen.
- * The picture library is a plain native dialog: QSD styles nothing in Studio.
+ * The picture library is a plain native dialog with no dimensions or styles:
+ * presentation in Studio belongs to WEX.
  */
 (() => {
   const config = window.QSDStudioConfig;
@@ -42,6 +43,9 @@
     },
   };
 
+  const PUBLIC_NOTICE =
+    'Uploaded pictures are public: anyone with the address can open them, even before the template is published.';
+
   const upload = (file) => {
     const form = new FormData();
     form.append('file', file);
@@ -50,6 +54,7 @@
 
   /** Stores a file and hands it to WEX; choose() returns false when WEX refuses it. */
   const uploadAndChoose = async (file, choose) => {
+    if (!window.confirm(`${PUBLIC_NOTICE} Upload this picture?`)) return false;
     try {
       const picture = await upload(file);
       if (choose({ src: picture.src, alt: '' }) === false) throw new Error('The Studio refused that picture.');
@@ -82,8 +87,7 @@
     const list = make('ul');
     pictures.forEach((picture, index) => {
       const button = make('button', { type: 'button' });
-      // The width attribute only keeps a large picture from filling the screen.
-      button.append(make('img', { src: picture.src, alt: `Picture ${index + 1}`, width: 160, loading: 'lazy' }));
+      button.append(make('img', { src: picture.src, alt: `Picture ${index + 1}`, loading: 'lazy' }));
       button.addEventListener('click', () => {
         if (choose({ src: picture.src, alt: '' }) === false) window.alert('The Studio refused that picture.');
         else close();
@@ -95,7 +99,7 @@
     const cancel = make('button', { type: 'button', textContent: 'Cancel' });
     cancel.addEventListener('click', close);
     dialog.addEventListener('cancel', close);
-    dialog.append(label, pictures.length ? list : make('p', { textContent: 'No pictures uploaded yet.' }), cancel);
+    dialog.append(make('p', { textContent: PUBLIC_NOTICE }), label, pictures.length ? list : make('p', { textContent: 'No pictures uploaded yet.' }), cancel);
     document.body.append(dialog);
     dialog.showModal();
   };

@@ -17,7 +17,7 @@ final class StudioRecordValidator
     public const TEMPLATE_SCHEMA       = 'wex-template-configuration@2';
     public const FIRST_TEMPLATE_SCHEMA = 'wex-template-configuration@1';
     public const PROFILE_SCHEMA        = 'wex-foundation-profile@1';
-    public const MAX_BYTES             = 1_048_576;
+    public const MAX_BYTES             = StudioRecordStore::MAX_RECORD_BYTES;
 
     private const CODE       = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D';
     private const CHOSEN     = '/^[a-z0-9][a-z0-9-]*$/D';
@@ -198,7 +198,7 @@ final class StudioRecordValidator
             && self::hasKeys($image, ['src', 'alt'])
             && is_string($image->alt) && self::length($image->alt) <= 500
             && is_string($image->src) && self::length($image->src) <= 2048
-            && preg_match('~^https://[^\s/?#]+[^\s]*$~iuD', $image->src) === 1;
+            && preg_match('~^https://[^\s/?#]+(?:[/?#].*)?$~isuD', $image->src) === 1;
     }
 
     private static function isCode(mixed $value): bool

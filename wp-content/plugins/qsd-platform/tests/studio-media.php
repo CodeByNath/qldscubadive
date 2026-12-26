@@ -7,7 +7,9 @@ declare(strict_types=1);
 
 $__base = sys_get_temp_dir() . '/qsd-studio-media-' . bin2hex(random_bytes(6));
 mkdir($__base, 0755, true);
-function wp_upload_dir(): array { global $__base; return ['basedir' => $__base, 'baseurl' => 'http://qsd-test.local/uploads']; }
+$__baseurl = 'https://qsd-test.local/uploads';
+$__uploadError = false;
+function wp_upload_dir(): array { global $__base, $__baseurl, $__uploadError; return ['basedir' => $__base, 'baseurl' => $__baseurl, 'error' => $__uploadError]; }
 function trailingslashit(string $path): string { return rtrim($path, '/') . '/'; }
 function wp_mkdir_p(string $path): bool { return is_dir($path) || mkdir($path, 0755, true); }
 function wp_verify_nonce(string $nonce, string $action): bool { return $nonce === 'good-nonce'; }
@@ -62,7 +64,7 @@ $__can = true;
 check($controller->library()->data === [], 'the library starts empty');
 $stored = $controller->upload($file($png));
 $expected = 'https://qsd-test.local/uploads/qsd-studio/' . hash('sha256', $png) . '.png';
-check($stored->status === 200 && $stored->data === ['src' => $expected], 'an upload returns a stable https address', $stored->data);
+check($stored->status === 200 && $stored->data === ['src' => $expected], 'an upload returns the configured https address', $stored->data);
 check($controller->library()->data === [['src' => $expected]], 'the library lists it');
 check(!is_dir($__base . '/qsd-account'), 'no Account media is touched');
 check($controller->upload($file('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>'))->status === 400, 'SVG is refused');
@@ -70,6 +72,19 @@ check($controller->upload($file('plain text'))->status === 400, 'a non-image is 
 check($controller->upload($file(str_pad($png, AccountMedia::MAX_BYTES + 1, "\0")))->status === 400, 'an oversized picture is refused');
 check($controller->upload(new WP_REST_Request())->status === 400, 'a request with no file is refused');
 check(count($controller->library()->data) === 1, 'refused files are not stored');
+
+$path = $__base . '/qsd-studio/' . hash('sha256', $png) . '.png';
+file_put_contents($path, 'cut');
+check($controller->upload($file($png))->status === 200 && file_get_contents($path) === $png, 'an incomplete stored copy is replaced, not reported as success');
+
+$__baseurl = 'http://qsd-test.local/uploads';
+$other = $png . 'x';
+check($controller->upload($file($other))->status === 500 && !is_file($__base . '/qsd-studio/' . hash('sha256', $other) . '.png'), 'an http site address is refused, not rewritten, and nothing is stored');
+check($controller->library()->status === 500, 'the library offers no insecure address');
+$__baseurl = 'https://qsd-test.local/uploads';
+$__uploadError = 'Unable to create directory.';
+check($controller->upload($file($png))->status === 500, 'an unavailable upload directory is refused');
+$__uploadError = false;
 
 if ($failures !== []) {
     fwrite(STDERR, "\n" . count($failures) . " check(s) failed.\n");

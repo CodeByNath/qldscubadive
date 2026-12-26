@@ -76,9 +76,10 @@ final class AccountMedia
         $mediaId = hash('sha256', $bytes) . '.' . self::ALLOWED_TYPES[$mime];
         $path    = $this->directory() . '/' . $mediaId;
 
-        if (!is_file($path)) {
+        // Content-named, so anything already there with another size is an incomplete copy.
+        if (!is_file($path) || filesize($path) !== $size) {
             $staged = $path . '.' . uniqid('upload', true);
-            if (file_put_contents($staged, $bytes) === false || !rename($staged, $path)) {
+            if (file_put_contents($staged, $bytes) !== $size || !rename($staged, $path)) {
                 if (is_file($staged)) {
                     unlink($staged);
                 }

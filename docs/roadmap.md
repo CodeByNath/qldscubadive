@@ -173,10 +173,12 @@ Only after Security Phase 2 is accepted:
 
 ## Studio host
 
-The `/studio/` host and the staging release consumer (Phases 1–1L) are deployed to `staging` and accepted. Phase 2, website storage, is built on `wex-studio-staging-package` and awaits review; it is not deployed and has had no WordPress or browser run.
+The `/studio/` host and the staging release consumer (Phases 1–1L) are deployed to `staging` and accepted. Phase 2, website storage, is built on `wex-studio-staging-package`, corrected after a first review, and awaits re-review; it is not deployed and has had no WordPress or browser run.
 
 - Templates and Foundation colours: `StudioRecordController` + `StudioRecordStore`, one `qsd_studio_*` options row per record, separate saved and published copies.
-- Template pictures: `StudioMediaController`, `uploads/qsd-studio/`.
+- Template pictures: `StudioMediaController`, `uploads/qsd-studio/`. They are public by URL, including those used only in drafts, and need an https upload address.
+- Limits: 256 KiB a record, 4 MiB of live templates, 200 live templates.
+- Picture library thumbnails show at natural size until WEX supplies a presentation for them.
 - WEX connection: `app/modules/studio-host/js/studio-host-adapters.js`.
 - Not in this phase: showing published templates on the public website, page routing, menus, forms, live service data.
 

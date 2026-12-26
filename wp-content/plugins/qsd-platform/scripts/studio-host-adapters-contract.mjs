@@ -18,6 +18,9 @@ const fetch = async (url, options) => {
   return { ok: current.ok, json: async () => current.body };
 };
 window.alert = (message) => alerts.push(message);
+const confirms = [];
+let consent = true;
+window.confirm = (message) => { confirms.push(message); return consent; };
 window.QSDStudioConfig = { apiRoot: 'https://qsd.test/wp-json/qsd/v1/studio/', nonce: 'n1' };
 const binding = { source: 'profile.logo', target: 'imageUrl' };
 const scope = { wexStudioHostOptions: { logoImageBinding: binding } };
@@ -71,6 +74,20 @@ assert.deepEqual(chosen, [{ src: 'https://qsd.test/uploads/qsd-studio/a.png', al
 assert.equal(calls[0].method, 'POST');
 assert.equal(calls[0].headers['Content-Type'], undefined, 'the browser sets the upload boundary');
 
+assert.match(confirms[0], /public/, 'the user is told before the upload');
+consent = false;
+calls.length = 0;
+fire('wex:admin-media-files', { files: [new window.File(['a'], 'a.png')], choose });
+await settle(); await settle();
+assert.equal(calls.length, 0, 'nothing is uploaded without consent');
+assert.equal(chosen.length, 1);
+consent = true;
+
+const refused = () => false;
+fire('wex:admin-media-files', { files: [new window.File(['a'], 'a.png')], choose: refused });
+await settle(); await settle();
+assert.match(alerts.at(-1), /refused/, 'a refusal by the Studio is reported');
+
 reply = { ok: false, body: { message: 'Too large.' } };
 fire('wex:admin-media-files', { files: [new window.File(['a'], 'a.png')], choose });
 await settle(); await settle();
@@ -82,7 +99,8 @@ assert.equal(fire('wex:admin-media-pick', { choose }).defaultPrevented, true);
 await settle(); await settle();
 const dialog = document.querySelector('dialog');
 assert.ok(dialog.querySelector('input[type=file]'), 'the library also offers upload');
-assert.equal(dialog.querySelector('[style]'), null, 'no inline styles');
+assert.equal(dialog.querySelector('[style], [width], [height]'), null, 'no styles or dimensions');
+assert.match(dialog.textContent, /public/);
 dialog.querySelector('li button').click();
 assert.equal(chosen.at(-1).src, 'https://qsd.test/uploads/qsd-studio/b.png');
 assert.equal(document.querySelector('dialog'), null, 'choosing closes the library');

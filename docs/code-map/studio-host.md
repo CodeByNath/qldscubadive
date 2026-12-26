@@ -15,7 +15,7 @@ Backend root: `wp-content/plugins/qsd-platform/src/Modules/StudioHost/`
 - `StudioStorage.php` — the host-private writable root for WEX's identity storage. Never inferred from `ABSPATH`; requires an explicit `QSD_STUDIO_PRIVATE_ROOT` constant confirmed outside the document root — `root()` returns `''` and every operation fails closed until defined. `.htaccess`/`index.php` are defence in depth. Holds one size-capped, JSON-validated `identity.json` blob, not a generic file API.
 - `Http/StudioStorageController.php` — init status/action, readback/write of the one identity blob, every route gated on `PlatformAccess::CAP`.
 - `app/modules/studio-host/templates/` — `studio-document.php` (theme-independent), `access-denied.php` (bare), `studio-mount.php` (mount div). None imports an Admin Station template.
-- `StudioRecordValidator.php`, `StudioRecordStore.php`, `Http/StudioRecordController.php` — templates and Foundation colours as exact JSON, one options row each — `tests/studio-records.php`.
+- `StudioRecordValidator.php`, `StudioRecordStore.php`, `Http/StudioRecordController.php` — templates and Foundation colours as exact JSON, one options row each, size-limited writes — `tests/studio-records.php`.
 - `Http/StudioMediaController.php` — pictures in `uploads/qsd-studio/` — `tests/studio-media.php`.
 - `app/modules/studio-host/js/studio-host-adapters.js` — WEX adapters and picture events — `scripts/studio-host-adapters-contract.mjs`.
 - `studio-assets/` — retired plugin-local delivery location; git-history rollback reference only, never a live fallback.
