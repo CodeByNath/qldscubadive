@@ -173,13 +173,15 @@ Only after Security Phase 2 is accepted:
 
 ## Studio host
 
-The `/studio/` host and the staging release consumer (Phases 1–1L) are deployed to `staging` and accepted. Phase 2, website storage, is built on `wex-studio-staging-package`, corrected after a first review, and awaits re-review; it is not deployed and has had no WordPress or browser run.
+The `/studio/` host and the staging release consumer (Phases 1–1L) are deployed to `staging` and accepted. Phase 2, website storage, is **deployed to `staging` at `1c0cb17` and not yet accepted**. A later correction on `wex-studio-staging-package` (list limit under concurrent edits, delete ordering) awaits review and is not deployed.
 
 - Templates and Foundation colours: `StudioRecordController` + `StudioRecordStore`, one `qsd_studio_*` options row per record, separate saved and published copies.
 - Template pictures: `StudioMediaController`, `uploads/qsd-studio/`. They are public by URL, including those used only in drafts, and need an https upload address.
-- Limits: 256 KiB a record, 4 MiB of live templates, 200 live templates.
+- Limits: 256 KiB a record, 4 MiB of live templates, 200 live templates. Staging's PHP memory limit has not been checked against them.
+- Recovery: best effort and one step. The copy about to be replaced is kept in a `qsd_studio_prev:` row; a failed save can drop the older one. An administrator restores it in the database; there is no screen for it.
 - Picture library thumbnails show at natural size until WEX supplies a presentation for them.
 - WEX connection: `app/modules/studio-host/js/studio-host-adapters.js`.
+- Checked: CI, and a local WordPress 7.2 with MariaDB. On staging, only that signed-out and bad-nonce requests are refused. The editor, colours and pictures have not been checked in a signed-in browser.
 - Not in this phase: showing published templates on the public website, page routing, menus, forms, live service data.
 
 ### Phase 1 record

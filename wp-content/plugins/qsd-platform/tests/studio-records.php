@@ -33,6 +33,11 @@ final class StudioWpdb
     public bool $failWrites = false;
     public bool $failReads = false;
     public bool $locked = false;
+    /** Runs once, before the second batch of the next list. */
+    public ?Closure $betweenBatches = null;
+    private int $batches = 0;
+    /** Fails the next statement that starts this way. */
+    public string $failOn = '';
     /** Runs once, in the middle of the next record write. */
     public ?Closure $duringWrite = null;
 
@@ -73,6 +78,10 @@ final class StudioWpdb
             return [];
         }
         [$like, $after, $notLike, $limit] = $query[1];
+        if ($this->betweenBatches !== null && ++$this->batches === 2) {
+            [$hook, $this->betweenBatches, $this->batches] = [$this->betweenBatches, null, 0];
+            $hook();
+        }
         $out = [];
         foreach ($this->live($like, $notLike) as $name => $value) {
             if (strcmp($name, $after) > 0 && count($out) < $limit) {
@@ -95,7 +104,8 @@ final class StudioWpdb
             $this->locked = false;
             return 1;
         }
-        if ($this->failWrites) {
+        if ($this->failWrites || ($this->failOn !== '' && str_starts_with($sql, $this->failOn))) {
+            $this->failOn = '';
             return false;
         }
         if (str_starts_with($sql, 'DELETE')) {
@@ -293,6 +303,47 @@ foreach ([
         && $controller->removeTemplate($get('header'))->status === 500;
     check($refused && $wpdb->rows === ['qsd_studio_template:header' => $row] && $controller->listTemplates()->data === [], "{$label} is never served or overwritten");
 }
+// A writer acting between batches: 20 records read, then swapped for 20 others.
+$part = static function (string $id) use ($make): string {
+    $json = $make($id);
+    return $json . str_repeat(' ', 130 * 1024 - strlen($json));
+};
+$wpdb->rows = [];
+foreach (range(10, 29) as $n) {
+    $controller->saveTemplate($put("a-{$n}", $part("a-{$n}")));
+}
+check(count($controller->listTemplates()->data) === 20, 'a list within the limit is served');
+$wpdb->betweenBatches = static function () use ($wpdb, $envelope, $part): void {
+    foreach (range(10, 29) as $n) {
+        unset($wpdb->rows["qsd_studio_template:a-{$n}"]);
+        $wpdb->rows["qsd_studio_template:z-{$n}"] = $envelope("z-{$n}", $part("z-{$n}"));
+    }
+};
+check($controller->listTemplates()->status === 500, 'a list that changes past the limit between batches fails closed');
+check(count($controller->listTemplates()->data) === 20, 'and succeeds on the next try');
+
+echo "\nfailure between the recovery write and the record write\n";
+$wpdb->rows = [];
+$controller->saveTemplate($put('header', $make('header', 'one')));
+$controller->publishTemplate($put('header', $make('header', 'live')));
+$controller->saveTemplate($put('header', $make('header', 'two')));
+$record = $wpdb->rows['qsd_studio_template:header'];
+$previous = 'qsd_studio_prev:qsd_studio_template:header';
+$recovery = static fn(): ?string => isset($wpdb->rows[$previous]) ? json_decode($wpdb->rows[$previous], true)['saved'] : null;
+// Armed during the recovery write, so the record write that follows it fails.
+$wpdb->duringWrite = static function () use ($wpdb): void {
+    $wpdb->failOn = 'UPDATE';
+};
+check($controller->saveTemplate($put('header', $make('header', 'three')))->status === 500, 'a failed record write is reported');
+$wpdb->failOn = '';
+check($wpdb->rows['qsd_studio_template:header'] === $record && !$wpdb->locked, 'saved and published are unchanged and the lock is released');
+check($recovery() === $make('header', 'two'), 'recovery is one best-effort step: it now holds the still-current copy');
+$wpdb->failOn = 'UPDATE';
+check($controller->removeTemplate($get('header'))->status === 500, 'a failed delete is reported');
+check($wpdb->rows['qsd_studio_template:header'] === $record && $recovery() !== null, 'a failed delete keeps the record and its recovery copy');
+$wpdb->failOn = 'DELETE';
+check($controller->removeTemplate($get('header'))->status === 500 && $recovery() !== null, 'an uncleared recovery copy is reported');
+check($controller->removeTemplate($get('header'))->data === ['persisted' => true, 'revision' => 4] && $recovery() === null, 'deleting again clears it without a new revision');
 $wpdb->rows = $kept;
 
 echo "\nparity with the WEX schemas\n";

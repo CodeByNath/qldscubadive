@@ -23,9 +23,11 @@ namespace QSD\Platform\Modules\StudioHost;
  * Removal keeps a small tombstone so revisions only rise; an id that never
  * existed leaves nothing behind.
  *
- * Recovery: a separate `qsd_studio_prev:` row holds the copy each last write
- * replaced. No route reads it; an administrator restores it from the database.
- * Removal deletes it.
+ * Recovery is best effort, one step, not a history: a separate
+ * `qsd_studio_prev:` row is written with the copy about to be replaced, before
+ * the record. If the record write then fails, that row holds the still-current
+ * copy and the older one is gone. No route reads it; an administrator restores
+ * it from the database. Removal deletes it.
  */
 final class StudioRecordStore
 {
@@ -83,18 +85,20 @@ final class StudioRecordStore
         return $this->locked(function () use ($key): int {
             global $wpdb;
             [$envelope, $raw] = $this->fetch($key);
-            if ($envelope['saved'] === null && $envelope['published'] === null) {
-                return $envelope['revision'];
+            $revision = $envelope['revision'];
+            if ($envelope['saved'] !== null || $envelope['published'] !== null) {
+                $revision++;
+                $this->swap($key, $raw, $this->encode(['revision' => $revision, 'saved' => null, 'published' => null]));
             }
+            // Only after the record is gone, so a failed delete keeps its recovery
+            // copy. A repeated delete clears one that an earlier attempt left.
             $deleted = $wpdb->query($wpdb->prepare(
                 "DELETE FROM {$wpdb->options} WHERE option_name = %s",
                 self::PREVIOUS_PREFIX . $key
             ));
             if ($deleted === false) {
-                throw new StudioStorageFailure('The record could not be deleted.');
+                throw new StudioStorageFailure('The record was deleted but its recovery copy was not. Delete it again.');
             }
-            $revision = $envelope['revision'] + 1;
-            $this->swap($key, $raw, $this->encode(['revision' => $revision, 'saved' => null, 'published' => null]));
 
             return $revision;
         });
@@ -104,12 +108,17 @@ final class StudioRecordStore
      * Every live template's saved copy (published when never saved), read in
      * batches. A damaged row is left out rather than hiding the rest.
      *
+     * Batches are separate reads, so a writer acting between them could make
+     * their sum exceed anything ever stored at once. The list then fails closed
+     * instead of growing past the limits.
+     *
      * @return \Generator<int, string> exact stored JSON
      */
     public function templates(): \Generator
     {
         global $wpdb;
         $after = self::TEMPLATE_PREFIX;
+        $bytes = 0;
         $seen  = 0;
         do {
             $rows = $wpdb->get_results($wpdb->prepare(
@@ -125,10 +134,14 @@ final class StudioRecordStore
                 throw new StudioStorageFailure('The templates could not be read.');
             }
             foreach ($rows as $row) {
-                $after    = (string) $row->option_name;
+                $after  = (string) $row->option_name;
+                $bytes += strlen((string) $row->option_value);
+                if ($bytes > self::MAX_LIVE_BYTES || ++$seen > self::MAX_TEMPLATES) {
+                    throw new StudioStorageFailure('The templates changed while being listed. Please try again.');
+                }
                 $envelope = $this->decode($after, (string) $row->option_value);
                 $json     = $envelope === null ? null : ($envelope['saved'] ?? $envelope['published']);
-                if ($json !== null && ++$seen <= self::MAX_TEMPLATES) {
+                if ($json !== null) {
                     yield $json;
                 }
             }
