@@ -25,3 +25,7 @@ WEX main `05aa7939daa6206783df75a9416f2019a738ee87`, release 515 source `a2c6f9b
 ## Acceptance and handoff
 
 Verify Header with untouched Div, new template/component/page, rename/duplicate/delete, published snapshot unchanged after later save, upload/library/failure, Foundation edit/custom/reset, cross-browser refresh, rejected writes, signed-out/cross-business denial, quotes/backslash/emoji/literal markup. Preserve identity, logo, existing services and release delivery. Run npm test and npm run docs:check. Update existing roadmap (correct stale Studio status), Code Map/local instructions; record storage owner/location, exact pushed candidate SHA, CI and staging/runtime evidence distinctly. Use existing guarded staging deployment only after required review gate; no production, WEX edits, public routing/rendering/CSS kits, linked components, forms or live business data expansion. One final handoff: AWAITING REVIEWER REVIEW; stop. Ask Reviewer for any missing WEX schema detail, never fetch WEX.
+
+## Owner override — read-only WEX reference (26 December 2026)
+
+Recorded by BUILDER:CODER from the Owner's explicit answer in chat. The work file lacked WEX record field names, template id format and media event detail. Exception: read-only reading of the storage brief and related schema/adapter source from the Owner's local `WEXdesigns` checkout, at the pinned release commit. No WEX edits, fetch, checkout or push. All other exclusions stand.
