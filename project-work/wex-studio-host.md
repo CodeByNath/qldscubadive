@@ -1,8 +1,8 @@
 # QSD Studio — website persistence integration
 
-Status: BUILDER ACTION REQUIRED
+Status: AWAITING REVIEWER REVIEW
 Phase: 2 — WEX website storage integration (one complete package)
-Actor: BUILDER:CODER
+Actor: REVIEWER
 Owner approval: 26 December 2026 — integrate storage, reuse existing infrastructure, then independent review. QSD only; staging only.
 
 ## Accepted baseline and authority
@@ -29,3 +29,21 @@ Verify Header with untouched Div, new template/component/page, rename/duplicate/
 ## Owner override — read-only WEX reference (26 December 2026)
 
 Recorded by BUILDER:CODER from the Owner's explicit answer in chat. The work file lacked WEX record field names, template id format and media event detail. Exception: read-only reading of the storage brief and related schema/adapter source from the Owner's local `WEXdesigns` checkout, at the pinned release commit. No WEX edits, fetch, checkout or push. All other exclusions stand.
+
+## Builder handoff — Phase 2 (26 December 2026)
+
+Candidate: `wex-studio-staging-package` at `145ec750c2ced94d2453721a90fdf81d1efdab86` (parent `e88b69b`, verified on origin). WEX read only: brief at `05aa793`; two schemas and two test adapters at `a2c6f9b`; media event shapes taken from the brief.
+
+**Already existed:** host route, capability, release consumer, identity blob, `AccountMedia` rules, Account's compare-and-swap pattern.
+**Added:** record validator, store and REST controller; media controller; inline WEX adapters and picture events. `AccountMedia` gained a directory argument.
+**Records:** this site's options table, `qsd_studio_template:{id}` and `qsd_studio_foundation_profile`, `autoload=no`. Pictures: `uploads/qsd-studio/`. Business scope is the site; no route takes a business id. Recovery: each row keeps the previous saved/published copy, restored by an administrator in the database.
+
+**Evidence, local only** (PHP 8.5.8, Node 24.21): `npm test` exit 0, 28/28 JS scripts, `npm run docs:check` 52 files/21 Code Maps. New: `tests/studio-records.php`, `tests/studio-media.php`, `contract:studio-host-adapters`.
+**Not run:** CI (topic pushes do not trigger it; CI uses PHP 8.2/Node 20), WordPress, MySQL, browser, staging. None of the brief's ten checks is runtime-proven. No deploy, PR, production or WEX change. Drive handover not read or updated (connector unauthorised).
+
+**For Reviewer decision:**
+1. Database rows instead of `QSD_STUDIO_PRIVATE_ROOT`, so no host configuration is needed.
+2. Picture library is a native unstyled `dialog`; thumbnails carry `width="160"` and failures use `window.alert`. No CSS or inline style, but the 160 is Builder-chosen.
+3. Pictures store no alt text; `choose` sends `''`.
+4. `@1` is readable but refused on write. Limits: 1 MiB a record, 500 live templates, 500 library pictures listed, 5 MB a picture.
+5. Uploaded pictures are public by URL, including ones used only in drafts.
