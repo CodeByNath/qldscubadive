@@ -173,18 +173,36 @@ Only after Security Phase 2 is accepted:
 
 ## Studio host
 
-The `/studio/` host and the staging release consumer (Phases 1–1L) are deployed to `staging` and accepted. Phase 2, website storage, is **on `staging` and not yet accepted**. That includes the reviewed correction for the list limit under concurrent edits and for delete ordering.
+The `/studio/` host and the staging release consumer (Phases 1–1L) are deployed to `staging` and accepted. Phase 2, website storage, is **accepted on staging** at `a1d3ea1d2d9358f8e2915f0f1c6920e8c2b4f673` (27 December 2026; CI/staging run 52034204997). Main integration is not yet authorised. Remaining live picture and Foundation-colour mutations are deferred to genuine Owner use.
 
 - Templates and Foundation colours: `StudioRecordController` + `StudioRecordStore`, one `qsd_studio_*` options row per record, separate saved and published copies.
 - Template pictures: `StudioMediaController`, `uploads/qsd-studio/`. They are public by URL, including those used only in drafts, and need an https upload address.
-- Limits: 256 KiB a record, 4 MiB of live templates, 200 live templates. Each staging deploy prints command-line memory, database, lock and picture-directory facts (`StudioStorageDiagnostic`). The web server's own memory limit is still unknown, so the template list checks its own request's memory and returns an error when it will not fit (`StudioMemoryGuard`, awaiting review, not yet on `staging`).
+- Limits: 256 KiB a record, 4 MiB of live templates, 200 live templates. Each staging deploy prints command-line memory, database, lock and picture-directory facts (`StudioStorageDiagnostic`). The web server's own memory limit is still unknown, so the template list checks its own request's memory and returns an error when it will not fit (`StudioMemoryGuard`, accepted and deployed on staging).
 - Recovery: best effort and one step. The copy about to be replaced is kept in a `qsd_studio_prev:` row; a failed save can drop the older one. An administrator restores it in the database; there is no screen for it.
 - Picture library thumbnails show at natural size until WEX supplies a presentation for them.
 - WEX connection: `app/modules/studio-host/js/studio-host-adapters.js`.
-- Checked: CI, and a local WordPress 7.2 with MariaDB. On staging, signed-out and bad-nonce requests are refused, and the Reviewer created, published, reloaded and reopened a Header in a signed-in browser. Colours, pictures and the Account logo have not been checked there.
+- Checked: CI, and a local WordPress 7.2 with MariaDB. On staging, signed-out and bad-nonce requests are refused, and the Reviewer created, published, reloaded and reopened a Header in a signed-in browser. The Builder subsequently reported signed-in read-only confirmation of the Account logo and the persisted Header. Real colour writes and picture uploads remain unverified.
 - Not in this phase: showing published templates on the public website, page routing, menus, forms, live service data.
 
-### Phase 1 record
+### Next work — Foundation profile version 2 (QSD Builder, 27 December 2026)
+
+The Owner's direction is to establish the website-build pipeline first, then use direct WEX instructions without routine cross-repository review loops. QSD owns storage and host delivery; WEX owns design registration, controls and CSS. The one-time QSD compatibility work is next. The accepted WEX contract is pinned to `efed38b233b921d55fe2aa3bdbc3a316678b282e`:
+
+- [ADR 0050](https://github.com/CodeByNath/WEXdesigns/blob/efed38b233b921d55fe2aa3bdbc3a316678b282e/docs/decisions/0050-wex-foundation-settings-contract.md)
+- [QSD integration contract](https://github.com/CodeByNath/WEXdesigns/blob/efed38b233b921d55fe2aa3bdbc3a316678b282e/docs/integration/qsd-foundation-profile-v2.md)
+- [Shared fixtures: 27 record and 6 write cases](https://github.com/CodeByNath/WEXdesigns/blob/efed38b233b921d55fe2aa3bdbc3a316678b282e/docs/integration/foundation-profile-fixtures.json)
+
+WEX reports Phase 1B built on `foundation-settings` at `7cad8bf417e082cb06279ecb2a3e24ccc46decdc` but not released. This is an external dependency report, not QSD runtime evidence.
+
+**Builder assignment:** reuse the existing QSD topic `wex-studio-staging-package` based on the accepted staging source. Read the active coordination file on `Project-work-instructions`, the Studio Host Code Map, architecture skill, relevant PHP/adapter source and tests. Extend the existing Foundation validator/store/controller only as necessary. Accept strict version 1 and version 2 shapes, retain existing colours/custom swatches, validate bounded target/scope/property/code structure, preserve unknown well-formed registered-in-future settings, and reject malformed inputs. WEX alone validates registered styling choices. Do not hardcode current WEX properties or introduce a generic API, new table, identity family or storage mechanism.
+
+Refuse a version 1 write over version 2 in the same saved or published slot, **inside the existing per-site lock and compare-and-swap transaction**, before changing recovery or stored bytes. Preserve the original JSON bytes in storage, object shape and values in REST readback, existing 256 KiB limit, site scope, capability and nonce checks, revisions, recovery, and independent saved/published copies. No silent downgrade, no automatic migration and no changes to template/media/Station behaviour. Follow ADR 0050's explicit rollback constraints.
+
+**Evidence and completion:** run all 33 shared cases (both slots for write cases), tests for exact stored bytes, decoded readback including empty objects, v1 compatibility, no side effects on downgrade refusal, concurrent/serialized writes, byte limit and auth/site isolation; use isolated test data, never replace or reset the real staging singleton for a test. Run `npm test` and `npm run docs:check`. Record exact candidate SHA, results, refusal status and limitations; update the Studio Host Code Map and this roadmap as appropriate. Complete one bounded package; no intermediate routine review gates. Submit for exact-candidate staging promotion under existing QSD deployment safeguards; do not deploy to production, merge to main or widen deployment scope. Report staging deployment and runtime facts separately. Real staging writes remain deferred to genuine Owner use unless explicitly authorised.
+
+**Release dependency:** WEX must not release a v2 writer until QSD compatibility is proven and the ADR 0050 read-compatible rollback release is available. After compatibility, WEX can release the Foundation editors/CSS kit; public website delivery/real Header proof is a separate subsequent host contract, not part of this task.
+
+### Phase 1 record (historical snapshot; superseded by the Studio host status above)
 
 Separate `/studio/` host route for the independently built WEX Admin Dashboard, coexisting with `/station/` without changing it. Backend-only; no WEX bundle, UI, or business data is part of this phase.
 
