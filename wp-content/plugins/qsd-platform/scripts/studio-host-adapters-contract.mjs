@@ -54,7 +54,23 @@ await foundationProfileAdapter.publish({ colours: {} }, { record, foundation: { 
 assert.deepEqual(calls.slice(-2).map((c) => JSON.parse(c.body)), [
   { record, version: '{"schema":"wex-website-part@1"}' }, { record, version: '{"schema":"wex-website-foundation@1"}' },
 ], 'both are sent as texts');
-assert.ok(!('website' in templateAdapter) && !('website' in foundationProfileAdapter), 'website() is not offered before the Owner releases the new Studio');
+assert.ok(!('website' in templateAdapter) && !('website' in foundationProfileAdapter), 'website() is not offered unless the host says so');
+
+// Offered only when the website draws with this Studio's release; both answers are exactly WEX's shapes.
+const offered = {};
+window.QSDStudioConfig.website = true;
+new Function('window', 'document', 'fetch', 'FormData', 'globalThis', source)(window, new Window().document, fetch, FormData, offered);
+window.QSDStudioConfig.website = false;
+const { templateAdapter: templates, foundationProfileAdapter: foundation } = offered.wexStudioHostOptions;
+const state = { templates: [{ id: 'header', contract: 'wex-website-part@1' }], foundation: { contract: 'wex-website-foundation@1' }, page: {}, release: 'r' };
+reply = { ok: true, body: state };
+assert.deepEqual(await templates.website(), state.templates);
+assert.deepEqual(await foundation.website(), state.foundation);
+assert.deepEqual([calls.at(-1).method, calls.at(-1).url], ['GET', 'https://qsd.test/wp-json/qsd/v1/studio/website']);
+reply = { ok: true, body: { ...state, templates: [], foundation: null } };
+assert.deepEqual([await templates.website(), await foundation.website()], [[], null], 'nothing published for the website yet');
+reply = { ok: false, body: { message: 'No.' } };
+await assert.rejects(templates.website(), /No\./, 'a failed answer is never read as nothing published');
 
 reply = { ok: false, body: { message: 'Refused.' } };
 await assert.rejects(templateAdapter.save(template), /Refused/);

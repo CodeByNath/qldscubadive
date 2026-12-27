@@ -241,6 +241,13 @@ check($using() === 'rel-1' && str_contains($logged(), 'cannot draw'), 'a release
 $follow('rel-3', $contents);
 $follow('rel-1', $contents);
 check($using() === 'rel-3', 'the website moves on, and does not go back with the Studio');
+check($release->matches(['releaseId' => 'rel-3']) && !$release->matches(['releaseId' => 'rel-1']), 'only the Studio of the same release may publish for the website, so not one that was rolled back');
+$follow('rel-4', $contents, ['assets/plex-400.woff2' => 'tampered']);
+check(!$release->matches(['releaseId' => 'rel-4']) && $release->matches(['releaseId' => 'rel-3']), 'nor one whose copy failed');
+$logged();
+[$uploads, $__uploads] = [$__uploads, ''];
+check(!$release->matches(['releaseId' => 'rel-3']) && str_contains($logged(), 'could not be read'), 'and nothing matches when the copy cannot be read');
+$__uploads = $uploads;
 
 echo "\nthe page\n";
 $isStaging = true;

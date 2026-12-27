@@ -12,8 +12,8 @@ use QSD\Platform\Modules\StudioHost\Website\WebsiteRelease;
 
 /**
  * What of the website is published, and the switch of the test page's header.
- * `templates` and `foundation` are what WEX's `website()` will return once the
- * Owner has released the Studio that sends versions; no adapter offers it yet.
+ * `templates` and `foundation` are what the adapters' `website()` returns to WEX,
+ * so neither may have more fields than WEX's contract shows.
  * Same capability and nonce as every Studio route. No record is returned.
  */
 class StudioWebsiteController

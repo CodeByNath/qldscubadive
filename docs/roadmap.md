@@ -189,8 +189,10 @@ The `/studio/` host and the staging release consumer (Phases 1–1L) are deploye
 Contract: [WEX ADR 0051 for QSD](https://github.com/CodeByNath/WEXdesigns/blob/a95bad394ea45fd39295036996e662721f711784/docs/integration/qsd-website-delivery.md). Code Map: [Website Delivery](code-map/website-delivery.md).
 
 - **Built (sections 1–5):** a Publish that carries a website version, its check and writer, QSD's own copy of a release's CSS and fonts, and `/website-test/` with a `header` slot, off by default. Staging only.
-- **Waiting for the Owner:** releasing the Studio that sends versions. No WEX release has a `website.json` yet, so the page has nothing to draw with.
-- **Then:** open the Studio once so that QSD copies that release, check the copy, add `website()` to both adapters, turn the slot on, and publish the Header and Foundation again.
+- **Release:** WEX released the Studio that sends versions (pointer 518, source `a95bad394ea45fd39295036996e662721f711784`). QSD copied its website files; all 2 style sheets and 72 fonts served from staging match the release's manifest (27 December 2026).
+- **Connected:** both adapters offer `website()` while the website and the Studio use the same release.
+- **The Header's identity:** the slot shows template `header`, which the Studio's own Header editor saves. `header-el-244ag2iciu4ufga7` ("QSD Audit Header 2026-12-27") is an added header. It stays as it is and is not shown; no id is changed and the contract stands.
+- **Waiting for the Owner:** building and publishing a real Header there, and a real Foundation change.
 - **Not decided or built:** other slots, page addresses, production, and values that change by visitor or date.
 
 ### Foundation profile version 2 (QSD Builder, 27 December 2026)

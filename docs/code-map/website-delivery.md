@@ -24,9 +24,11 @@ Backend root: `wp-content/plugins/qsd-platform/src/Modules/StudioHost/Website/`
 
 When anything is missing or wrong, the slot shows what it had before and the reason goes to the PHP error log.
 
-## Not on yet
+## When the Studio sends versions
 
-The adapters do not offer `website()`, so the Studio sends no version. Add it only after the Owner has released the Studio that sends them; `GET studio/website` already returns what it needs. Offer it only while the website uses the same release as the Studio.
+Both adapters offer `website()` (from `GET studio/website`) only while `WebsiteRelease::matches()` says that the website draws with exactly the release the Studio runs. After a failed copy or a Studio rollback it is not offered, and a slot that has a version refuses Publish with 409 until they match again.
+
+The slot shows template `header`: what the Studio's own **Header** editor saves. Added or duplicated headers get ids such as `header-el-…` and never appear in it.
 
 ## Boundaries
 

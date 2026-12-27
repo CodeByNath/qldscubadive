@@ -72,7 +72,7 @@ class StudioAssetGateway
         // The website's CSS must be no older than the Studio that publishes for it.
         $this->websiteRelease->follow($release, $this->releaseLock->assetUrl(...));
 
-        $this->outputRuntimeConfig();
+        $this->outputRuntimeConfig($this->websiteRelease->matches($release));
 
         foreach ($release['styles'] as $i => $file) {
             $handle = self::STYLE_HANDLE . '-' . $i;
@@ -115,8 +115,12 @@ class StudioAssetGateway
         return preg_replace('/^(<(?:script|link)\b)/', '$1' . $attrs, $tag, 1) ?? $tag;
     }
 
-    /** Scoped to only the Studio routes — never the full qsd/v1 business API root. */
-    private function outputRuntimeConfig(): void
+    /**
+     * Scoped to only the Studio routes — never the full qsd/v1 business API root.
+     *
+     * @param bool $website whether the adapters offer `website()`, so that a Publish carries a website version
+     */
+    private function outputRuntimeConfig(bool $website): void
     {
         wp_register_script(self::CONFIG_HANDLE, false, [], null, true);
         wp_enqueue_script(self::CONFIG_HANDLE);
@@ -124,6 +128,7 @@ class StudioAssetGateway
         $config = wp_json_encode([
             'apiRoot' => esc_url_raw(rest_url('qsd/v1/studio/')),
             'nonce'   => wp_create_nonce('wp_rest'),
+            'website' => $website,
         ]);
 
         wp_add_inline_script(self::CONFIG_HANDLE, 'window.QSDStudioConfig = ' . $config . ';');

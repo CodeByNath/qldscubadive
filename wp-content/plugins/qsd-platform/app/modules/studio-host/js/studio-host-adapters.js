@@ -27,10 +27,14 @@
   };
 
   /* A newer Studio publishes the record's exact text with its website version;
-     without one the record is sent as before. website() is not offered yet: the
-     Studio sends versions only once it is (WEX ADR 0051). */
+     without one the record is sent as before. The Studio sends versions only when
+     website() is offered (WEX ADR 0051), which QSD does only while the website
+     draws with this same Studio release (`WebsiteRelease::matches()`). */
   const published = (record, made, version) =>
     made === undefined ? record : { record: made.record, version: JSON.stringify(made[version]) };
+
+  const website = (kind) =>
+    config.website === true ? { website: async () => (await request('website'))[kind] } : {};
 
   const at = (id) => `templates/${encodeURIComponent(id)}`;
   globalThis.wexStudioHostOptions = {
@@ -41,11 +45,13 @@
       publish: (template, made) => request(`${at(template.id)}/publish`, 'PUT', published(template, made, 'part')),
       list: () => request('templates'),
       remove: (id) => request(at(id), 'DELETE'),
+      ...website('templates'),
     },
     foundationProfileAdapter: {
       load: () => request('foundation-profile'),
       save: (profile) => request('foundation-profile', 'PUT', profile),
       publish: (profile, made) => request('foundation-profile/publish', 'PUT', published(profile, made, 'foundation')),
+      ...website('foundation'),
     },
   };
 

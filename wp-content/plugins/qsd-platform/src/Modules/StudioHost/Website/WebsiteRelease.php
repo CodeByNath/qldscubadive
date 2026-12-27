@@ -52,6 +52,25 @@ final class WebsiteRelease
     }
 
     /**
+     * Whether the website draws with exactly this Studio release. Only then may
+     * the Studio publish for the website: after a failed copy or a Studio
+     * rollback the two differ, and what it makes might not be drawn as it looks.
+     * Never throws: what cannot be read is no match.
+     *
+     * @param array{releaseId: string} $release verified by `StudioReleaseLock`
+     */
+    public function matches(array $release): bool
+    {
+        try {
+            return ($this->current()['releaseId'] ?? null) === $release['releaseId'];
+        } catch (\Throwable $problem) {
+            error_log("QSD website: the release in use could not be read: {$problem->getMessage()}");
+
+            return false;
+        }
+    }
+
+    /**
      * Never throws: the Studio opens whether or not this works.
      *
      * @param array{releaseId: string, files: array<string, string>} $release verified by `StudioReleaseLock`

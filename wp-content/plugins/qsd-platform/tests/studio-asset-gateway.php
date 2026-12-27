@@ -33,6 +33,10 @@ function esc_url_raw(string $url): string { return $url; }
 function esc_attr(string $text): string { return htmlspecialchars($text, ENT_QUOTES); }
 function wp_json_encode(mixed $value): string|false { return json_encode($value); }
 function get_transient(string $key): mixed { global $__transients; return $__transients[$key] ?? false; }
+$__uploads = sys_get_temp_dir() . '/qsd-studio-gateway-' . bin2hex(random_bytes(6));
+function wp_get_upload_dir(): array { return ['basedir' => $GLOBALS['__uploads']]; }
+$__websiteRelease = '';
+function get_option(string $name, mixed $default = false): mixed { return $name === 'qsd_website_release' ? $GLOBALS['__websiteRelease'] : $default; }
 function set_transient(string $key, mixed $value, int $ttl): bool { global $__transients; $__transients[$key] = $value; return true; }
 
 require_once __DIR__ . '/autoload.php';
@@ -224,6 +228,7 @@ echo "\n4) an authorized caller with a verified release gets the bundle enqueued
         'the runtime config is scoped to the Studio API root, not the full qsd/v1 business root',
         $configJson,
     );
+    check_studio_asset($configJson['website'] === false, 'without a website copy of this release the adapters are told not to offer website()', $configJson);
     check_studio_asset(
         !str_contains($__inlineScripts['qsd-studio-config'], 'QSDConfig ='),
         'the Studio config is its own window global, never overwriting window.QSDConfig',
@@ -248,6 +253,20 @@ echo "\n4) an authorized caller with a verified release gets the bundle enqueued
     );
     check_studio_asset(count($fixture['calls']) === 1, 'the release lock is consulted exactly once for this request');
 }
+
+// ── 4a) website() only while the website draws with this same release ─────
+echo "\n4a) the Studio may publish for the website only on the website's own release\n";
+foreach (['fixture-release-1' => true, 'fixture-release-2' => false] as $inUse => $offered) {
+    mkdir("{$__uploads}/qsd-website/releases/{$inUse}", 0777, true);
+    $__websiteRelease = json_encode(['releaseId' => $inUse, 'styles' => ['a.css'], 'devices' => ['desktop' => '(width > 1px)']]);
+    $__inlineScripts = [];
+    (new StudioAssetGateway(static fn(): ?string => null, make_fixture_lock()['lock']))->enqueue();
+    $configJson = extract_inline_json($__inlineScripts['qsd-studio-config'], 'window.QSDStudioConfig = ');
+    check_studio_asset($configJson['website'] === $offered, ($offered ? 'offered' : 'not offered') . " while the website uses {$inUse}", $configJson);
+    rmdir("{$__uploads}/qsd-website/releases/{$inUse}");
+}
+array_map('rmdir', ["{$__uploads}/qsd-website/releases", "{$__uploads}/qsd-website", $__uploads]);
+$__websiteRelease = '';
 
 // ── 4b) No Brand logo published yet: the handoff carries null, not a guess ─
 echo "\n4b) no published Brand logo yields a null sourceValue, never a fabricated URL\n";
