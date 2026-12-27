@@ -139,14 +139,14 @@ preg_match("/GET_LOCK\('([^']+)', 0\)/", implode("\n", $wpdb->log), $lock);
 check(strlen($lock[1] ?? '') > 0 && strlen($lock[1]) <= 64, 'the lock name fits MySQL and does not wait', $lock);
 
 echo "\n2) memory\n";
-$needs = 52 * $MiB;
-check(StudioStorageDiagnostic::memory('60M', 8 * $MiB)['fullListFitsInCli'] === true, 'exactly enough memory fits');
-check(StudioStorageDiagnostic::memory('59M', 8 * $MiB)['fullListFitsInCli'] === false, 'less does not');
+$needs = 60 * $MiB;
+check(StudioStorageDiagnostic::memory('68M', 8 * $MiB)['fullListFitsInCli'] === true, 'exactly enough memory fits');
+check(StudioStorageDiagnostic::memory('67M', 8 * $MiB)['fullListFitsInCli'] === false, 'less does not');
 $unlimited = StudioStorageDiagnostic::memory('-1', 8 * $MiB);
 check([$unlimited['limitBytes'], $unlimited['headroomBytes'], $unlimited['fullListFitsInCli']] === ['unlimited', 'unlimited', true], 'no limit is said to be unlimited', $unlimited);
 $blank = StudioStorageDiagnostic::memory('', 8 * $MiB);
 check([$blank['limitBytes'], $blank['headroomBytes'], $blank['fullListFitsInCli']] === ['unknown', 'unknown', 'unknown'], 'an unreadable limit is unknown', $blank);
-check($blank['fullListNeeds'] === $needs, 'the need follows the store limit');
+check($blank['fullListNeeds'] === $needs, 'the need is what the list guard asks for');
 
 echo "\n3) limits that are too small, and http\n";
 $report = $run(['packet' => (string) $MiB, 'type' => 'text'], ['basedir' => $root . '/uploads', 'baseurl' => 'http://secret.example/uploads']);

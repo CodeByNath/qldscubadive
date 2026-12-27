@@ -18,7 +18,8 @@ namespace QSD\Platform\Modules\StudioHost;
  *
  * Limits come from measurement: validating and re-encoding the densest legal
  * template costs PHP about 11.5 bytes of memory per byte, so 4 MiB of live
- * envelopes keeps the unpaginated list near 46 MiB.
+ * envelopes keeps the unpaginated list near 46 MiB. `StudioMemoryGuard` refuses
+ * a list that the request serving it has no room for.
  *
  * Removal keeps a small tombstone so revisions only rise; an id that never
  * existed leaves nothing behind.
@@ -44,6 +45,8 @@ final class StudioRecordStore
 
     /** How a tombstone envelope reads. Payload quotes are escaped, so no payload can look like this. */
     private const TOMBSTONE = '"saved":null,"published":null}';
+
+    public function __construct(private StudioMemoryGuard $memory = new StudioMemoryGuard()) {}
 
     /** @return array{saved: ?string, published: ?string} */
     public function read(string $key): array
@@ -108,9 +111,10 @@ final class StudioRecordStore
      * Every live template's saved copy (published when never saved), read in
      * batches. A damaged row is left out rather than hiding the rest.
      *
-     * Batches are separate reads, so a writer acting between them could make
-     * their sum exceed anything ever stored at once. The list then fails closed
-     * instead of growing past the limits.
+     * Each batch is measured before it is read, and the read itself takes no row
+     * that has grown since, so what arrives never exceeds what was checked
+     * against the limits and this request's memory. Batches are separate reads,
+     * so writers can still change the sum; past a limit the list fails closed.
      *
      * @return \Generator<int, string> exact stored JSON
      */
@@ -121,31 +125,73 @@ final class StudioRecordStore
         $bytes = 0;
         $seen  = 0;
         do {
-            $rows = $wpdb->get_results($wpdb->prepare(
-                "SELECT option_name, option_value FROM {$wpdb->options}
+            $sizes = $this->rows(
+                "SELECT option_name, OCTET_LENGTH(option_value) AS bytes FROM {$wpdb->options}
                   WHERE option_name LIKE %s AND option_name > %s AND option_value NOT LIKE %s
                   ORDER BY option_name LIMIT %d",
                 $wpdb->esc_like(self::TEMPLATE_PREFIX) . '%',
                 $after,
                 '%' . $wpdb->esc_like(self::TOMBSTONE),
                 self::BATCH
-            ));
-            if ($wpdb->last_error !== '' || !is_array($rows)) {
-                throw new StudioStorageFailure('The templates could not be read.');
+            );
+            if ($sizes === []) {
+                break;
+            }
+            $batch = 0;
+            $match = [];
+            foreach ($sizes as $size) {
+                $after  = (string) $size->option_name;
+                $batch += (int) $size->bytes;
+                array_push($match, $after, (int) $size->bytes);
+            }
+            $seen += count($sizes);
+            if ($bytes + $batch > self::MAX_LIVE_BYTES || $seen > self::MAX_TEMPLATES) {
+                throw $this->changed();
+            }
+            $this->memory->assertRoom($batch, $bytes);
+
+            $rows = $this->rows(
+                "SELECT option_name, option_value FROM {$wpdb->options}
+                  WHERE " . implode(' OR ', array_fill(0, count($sizes), '(option_name = %s AND OCTET_LENGTH(option_value) <= %d)')) . '
+                  ORDER BY option_name',
+                ...$match
+            );
+            if (count($rows) !== count($sizes)) {
+                throw $this->changed();
             }
             foreach ($rows as $row) {
-                $after  = (string) $row->option_name;
-                $bytes += strlen((string) $row->option_value);
-                if ($bytes > self::MAX_LIVE_BYTES || ++$seen > self::MAX_TEMPLATES) {
-                    throw new StudioStorageFailure('The templates changed while being listed. Please try again.');
-                }
-                $envelope = $this->decode($after, (string) $row->option_value);
+                $size = strlen((string) $row->option_value);
+                $this->memory->assertRoom($size, $bytes);
+                $bytes   += $size;
+                $envelope = $this->decode((string) $row->option_name, (string) $row->option_value);
                 $json     = $envelope === null ? null : ($envelope['saved'] ?? $envelope['published']);
                 if ($json !== null) {
                     yield $json;
                 }
             }
-        } while (count($rows) === self::BATCH);
+            unset($rows, $row, $envelope, $json);
+        } while (count($sizes) === self::BATCH);
+
+        if ($bytes > 0) {
+            $this->memory->assertRoom(0, $bytes);
+        }
+    }
+
+    /** @return object[] */
+    private function rows(string $sql, mixed ...$values): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare($sql, ...$values));
+        if ($wpdb->last_error !== '' || !is_array($rows)) {
+            throw new StudioStorageFailure('The templates could not be read.');
+        }
+
+        return $rows;
+    }
+
+    private function changed(): StudioStorageFailure
+    {
+        return new StudioStorageFailure('The templates changed while being listed. Please try again.');
     }
 
     /** Growth past either limit is refused; shrinking or rewriting at the limit is not. */

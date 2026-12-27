@@ -11,6 +11,11 @@ function wp_verify_nonce(string $nonce, string $action): int|false { return $non
 $__can = true;
 function current_user_can(string $cap): bool { global $__can; return $__can && $cap === 'manage_qsd'; }
 
+function wp_convert_hr_to_bytes(string $value): int
+{
+    return (int) $value * match (strtolower(substr($value, -1))) { 'g' => 1 << 30, 'm' => 1 << 20, 'k' => 1 << 10, default => 1 };
+}
+
 class WP_REST_Response
 {
     public function __construct(public mixed $data, public int $status = 200) {}
@@ -36,6 +41,10 @@ final class StudioWpdb
     /** Runs once, before the second batch of the next list. */
     public ?Closure $betweenBatches = null;
     private int $batches = 0;
+    /** Runs once, after rows are measured and before they are read. */
+    public ?Closure $beforeRead = null;
+    /** Row bytes handed to PHP by list reads. */
+    public int $bytesRead = 0;
     /** Fails the next statement that starts this way. */
     public string $failOn = '';
     /** Runs once, in the middle of the next record write. */
@@ -77,6 +86,21 @@ final class StudioWpdb
         if ($this->failReads) {
             return [];
         }
+        // The read of rows already measured: pairs of a name and the most bytes it may have.
+        if (str_contains($query[0], 'OCTET_LENGTH(option_value) <=')) {
+            if ($hook = $this->beforeRead) {
+                $this->beforeRead = null;
+                $hook();
+            }
+            $out = [];
+            foreach (array_chunk($query[1], 2) as [$name, $most]) {
+                if (isset($this->rows[$name]) && strlen($this->rows[$name]) <= $most) {
+                    $out[] = (object) ['option_name' => $name, 'option_value' => $this->rows[$name]];
+                }
+            }
+            $this->bytesRead += array_sum(array_map(static fn(object $row): int => strlen($row->option_value), $out));
+            return $out;
+        }
         [$like, $after, $notLike, $limit] = $query[1];
         if ($this->betweenBatches !== null && ++$this->batches === 2) {
             [$hook, $this->betweenBatches, $this->batches] = [$this->betweenBatches, null, 0];
@@ -85,7 +109,7 @@ final class StudioWpdb
         $out = [];
         foreach ($this->live($like, $notLike) as $name => $value) {
             if (strcmp($name, $after) > 0 && count($out) < $limit) {
-                $out[] = (object) ['option_name' => $name, 'option_value' => $value];
+                $out[] = (object) ['option_name' => $name, 'bytes' => (string) strlen($value)];
             }
         }
         return $out;
@@ -137,6 +161,7 @@ final class StudioWpdb
 require_once __DIR__ . '/autoload.php';
 
 use QSD\Platform\Modules\StudioHost\Http\StudioRecordController;
+use QSD\Platform\Modules\StudioHost\StudioMemoryGuard;
 use QSD\Platform\Modules\StudioHost\StudioRecordStore;
 use QSD\Platform\Modules\StudioHost\StudioRecordValidator as Validator;
 
@@ -321,6 +346,77 @@ $wpdb->betweenBatches = static function () use ($wpdb, $envelope, $part): void {
 };
 check($controller->listTemplates()->status === 500, 'a list that changes past the limit between batches fails closed');
 check(count($controller->listTemplates()->data) === 20, 'and succeeds on the next try');
+
+echo "\nmemory for the list\n";
+$MiB = 1 << 20;
+$used = 10 * $MiB;
+$limited = static function (string $limit, ?Closure $usage = null) use (&$used): StudioRecordController {
+    return new StudioRecordController(new StudioRecordStore(new StudioMemoryGuard(static fn(): string => $limit, $usage ?? static function () use (&$used): int { return $used; })));
+};
+$room = static function (int $next, int $read) use ($MiB): int {
+    return 10 * $MiB + StudioMemoryGuard::RESERVE + StudioMemoryGuard::PER_BYTE * $next + StudioMemoryGuard::PER_BYTE_READ * $read;
+};
+$rowBytes = array_sum(array_map('strlen', array_filter($wpdb->rows, static fn(string $name): bool => str_starts_with($name, 'qsd_studio_template:'), ARRAY_FILTER_USE_KEY)));
+$before = $wpdb->rows;
+check(count($limited((string) $room($rowBytes, 0))->listTemplates()->data) === 20, 'exactly enough memory serves the list');
+$wpdb->bytesRead = 0;
+$refused = $limited((string) ($room($rowBytes, 0) - 1))->listTemplates();
+check($refused->status === 500 && str_contains($refused->data['message'], 'memory'), 'one byte less is refused with the usual error', $refused->data);
+check($wpdb->bytesRead === 0, 'and no row was read');
+check(count($limited('-1', static fn(): int => PHP_INT_MAX)->listTemplates()->data) === 20, 'no memory limit serves the list');
+foreach (['', '0', 'lots'] as $limit) {
+    check($limited($limit)->listTemplates()->status === 500, "an unreadable limit '{$limit}' is refused");
+}
+check($limited('40M')->saveTemplate($put('z-10', $part('z-10')))->status === 200, 'low memory for the list does not block a save');
+check($limited('19M')->loadTemplate($get('z-10'))->status === 200, 'or opening one template');
+$wpdb->rows = $before;
+
+// Memory taken by something else once the rows have been read.
+$readings = 0;
+$late = $limited((string) $room($rowBytes, 0), static function () use (&$readings, $MiB): int {
+    return ++$readings < 5 ? 10 * $MiB : 60 * $MiB;
+});
+check($late->listTemplates()->status === 500 && $readings === 5, 'memory is checked again before each record is decoded', $readings);
+$readings = 0;
+$end = $limited((string) $room($rowBytes, 0), static function () use (&$readings, $MiB): int {
+    return ++$readings < 22 ? 10 * $MiB : 60 * $MiB;
+});
+check($end->listTemplates()->status === 500 && $readings === 22, 'and before the response is serialized', $readings);
+
+// Records already decoded still have to be serialized.
+$wpdb->rows = [];
+foreach (range(10, 34) as $n) {
+    $wpdb->rows["qsd_studio_template:a-{$n}"] = $envelope("a-{$n}", $make("a-{$n}") . str_repeat(' ', 100 * 1024));
+}
+$sizes = array_map('strlen', array_values($wpdb->rows));
+$firstBatch = array_sum(array_slice($sizes, 0, 20));
+$usage = [];
+$second = $limited((string) $room($firstBatch, 0), static function () use (&$usage, $room, $firstBatch, $sizes): int {
+    // From the second batch on, leaves one byte too little once the first is counted.
+    $usage[] = 1;
+    return count($usage) <= 21 ? 10 << 20 : (10 << 20) + $room($firstBatch, 0) - $room(array_sum(array_slice($sizes, 20)), $firstBatch) + 1;
+});
+$wpdb->bytesRead = 0;
+check($second->listTemplates()->status === 500 && count($usage) === 22 && $wpdb->bytesRead === $firstBatch, 'a later batch is refused unread, counting the earlier ones', [count($usage), $wpdb->bytesRead]);
+
+echo "\nrows that change between being measured and read\n";
+$wpdb->rows = ['qsd_studio_template:header' => $envelope('header', $make('header', 'short'))];
+$wpdb->bytesRead = 0;
+$wpdb->beforeRead = static function () use ($wpdb, $envelope, $make): void {
+    $wpdb->rows['qsd_studio_template:header'] = $envelope('header', $make('header', 'grown') . str_repeat(' ', 150000));
+};
+check($controller->listTemplates()->status === 500 && $wpdb->bytesRead === 0, 'a row that grew is not read, and the list fails closed');
+check(count($controller->listTemplates()->data) === 1, 'and succeeds on the next try');
+$wpdb->beforeRead = static function () use ($wpdb, $envelope, $make): void {
+    $wpdb->rows['qsd_studio_template:header'] = $envelope('header', $make('header', 'tiny'));
+};
+check($controller->listTemplates()->data[0]->roots[0]->children[0]->content->text === 'tiny', 'a row that shrank is served as it is now');
+$wpdb->beforeRead = static function () use ($controller, $get): void {
+    $controller->removeTemplate($get('header'));
+};
+check($controller->listTemplates()->data === [], 'a template deleted meanwhile is left out');
+$wpdb->rows = [];
+check($limited('1M')->listTemplates()->data === [], 'an empty list needs no memory');
 
 echo "\nfailure between the recovery write and the record write\n";
 $wpdb->rows = [];

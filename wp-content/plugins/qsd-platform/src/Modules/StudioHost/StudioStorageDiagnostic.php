@@ -22,11 +22,8 @@ final class StudioStorageDiagnostic
 {
     private const UNKNOWN = 'unknown';
 
-    /**
-     * Memory a full template list needs above an idle request. Measured at
-     * 48.4 MiB for `StudioRecordStore::MAX_LIVE_BYTES`; 13 times is 52 MiB.
-     */
-    private const LIST_BYTES = 13 * StudioRecordStore::MAX_LIVE_BYTES;
+    /** Free memory `StudioMemoryGuard` asks for before a full template list. */
+    private const LIST_BYTES = StudioMemoryGuard::PER_BYTE * StudioRecordStore::MAX_LIVE_BYTES + StudioMemoryGuard::RESERVE;
 
     /**
      * Upper bound of one record write: old and new row, each with two copies,
