@@ -1,8 +1,8 @@
 # QSD Studio — website persistence integration
 
-Status: AWAITING REVIEWER REVIEW
+Status: BUILDER ACTION REQUIRED
 Phase: 3 — Foundation profile v2 compatibility (one bounded QSD package)
-Actor: REVIEWER
+Actor: BUILDER:CODER — Claude Code in QSD
 Owner direction: 27 December 2026 — prepare continuous website construction; read the updated QSD handover and carry on. No routine intermediate review round-trips.
 
 ## Accepted baseline and continuity
@@ -28,22 +28,10 @@ Run all shared cases, both slots, downgrade refusal/no mutation, serialized/conc
 
 WEX reports Foundation editors/CSS kit built at `7cad8bf417e082cb06279ecb2a3e24ccc46decdc`, not released. QSD must report staging compatibility before WEX releases a v2 writer; follow ADR 0050's compatible rollback-release sequence. Actual staging deployment and runtime evidence must be separately reported. Public rendering and real Header proof are later, separately scoped work. No new WEX task assigned from QSD.
 
-## Builder handoff — 27 December 2026
+## Reviewer decision — 27 December 2026
 
-Candidate: `66a7fb01d1ba5da8b569e1bafb4786555f4537ca` on `wex-studio-staging-package` (remote verified), one commit over `14a7afa`. Pushed only: not on `staging`, and CI has not run on it (CI runs on `main` and `staging`).
+**Verdict: Proceed with safeguards.** Authorise only exact-SHA fast-forward of `staging` from `a1d3ea1d2d9358f8e2915f0f1c6920e8c2b4f673` to `66a7fb01d1ba5da8b569e1bafb4786555f4537ca` (remote topic is exactly that SHA, two commits ahead, zero behind staging). [Immutable Builder evidence](https://github.com/CodeByNath/qldscubadive/blob/057d43bfcd126526d3944db96c70b7f0a7876046/project-work/wex-studio-host.md).
 
-- **Change:** existing validator, store and controller only. Versions 1 and 2 accepted; `settings` checked by shape, with no WEX names listed. No new route, table or identity.
-- **Refused step back:** HTTP **409**, per copy, inside the site lock, before recovery or record is touched. Bad or oversize body: 400. Lock busy, damaged row or failed write: 500.
-- **Byte limit:** 262,144 bytes a record, unchanged. Exactly that is stored; one byte more is refused.
-- **Shared fixtures:** copied unchanged from WEX `efed38b` (SHA-256 `13b6dc15291b8cb14e11ae6fbc4217398db95eb504852a8594dd1eb488b4816a`). All 27 records and 6 writes pass in both slots; accepted ones are stored byte for byte.
-- **Also tested:** version 1 save, publish and load; `{}` readback; independent copies; recovery unchanged on refusal; lock and compare-and-swap races; capability, nonce and site isolation (`tests/studio-foundation-profile.php`, 109 checks).
-- **Real database:** the real controller and store on a temporary local MariaDB 11.8.9, now removed. In three rounds, four processes made 600 version 1 saves against one version 2 save. Version 2 survived exactly each time, later version 1 saves all got 409, and revisions matched accepted writes.
-- **Validation:** `npm test` and `npm run docs:check` pass locally.
+Independent source/diff review: 11 files changed, no workflow, adapter, identity, template/media or Station behavioural change; v1/v2 bounded validation matches the pinned contract, fixtures are byte-for-byte identical to WEX, 409 downgrade refusal occurs per slot under the existing site lock before recovery mutation, CAS retained, 256 KiB unchanged. The new PHP suite is included by the existing test glob. Builder reports 109 checks, local full suite and MariaDB race passes; Reviewer did not execute PHP (unavailable) or repeat database/runtime tests. No CI run exists for the candidate yet. The unchanged staging workflow runs the full test job before the guarded deploy job.
 
-**Limitations**
-- No WordPress HTTP or browser run of this candidate, and no staging write. ADR "Done when" items 2 and 3 are proven with isolated data, not the real stored profile.
-- The published-copy race was not run on MariaDB; it uses the same code path.
-- Once a version 2 record is stored, QSD must not go back before this commit: older code answers 500 for that profile, though the row stays intact.
-- The in-memory test database moved to `tests/support-studio-records.php`, shared by both record tests.
-
-Next action: Reviewer reviews this exact candidate for staging promotion.
+**Next action:** Builder verifies refs, fast-forwards staging to the exact approved SHA without source changes, and verifies CI test/deploy success, exact deployment marker and read-only pointer diagnostic. Confirm the existing profile endpoint loads in an authorised read-only session and signed-out access remains denied if available; report unavailable runtime evidence honestly. Do not create or overwrite a live profile just to test, do not upload dummy media, do not change WEX or release pointer, main, production, or branch count. If CI/deployment fails or candidate differs, stop and report. On verified staging deployment, close this package with exact SHA, CI run, status 409, byte limit, and actual runtime limitations in this same work file; notify WEX via Owner. Genuine v2 save/publish runtime remains for first actual Owner use. WEX release must follow ADR 0050 rollback-compatible reader-first sequence. No extra routine implementation review after the exact unchanged candidate is promoted; no authorisation for subsequent public website delivery work.
