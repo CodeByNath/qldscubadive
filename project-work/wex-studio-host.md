@@ -1,11 +1,25 @@
 # QSD Studio — website persistence integration
 
-Status: AWAITING REVIEWER REVIEW
-Phase: 2 — corrected store and storage diagnostic deployed to staging
-Actor: REVIEWER
+Status: BUILDER ACTION REQUIRED
+Phase: 2 — Header persistence staging-proven; one bounded memory safeguard remains
+Actor: BUILDER
 Owner approval: 26 December 2026 — one package, reuse existing infrastructure, QSD only, staging only.
 
-## Reviewer decision — 27 December 2026
+## Latest Reviewer cycle — 27 December 2026 (supersedes earlier next-action instructions below)
+
+**Verdict: Proceed with safeguards.** Reviewed exact deployed topic/staging `bcb35566d53377df2c02af519915a587adb13d77`, one diagnostic-only child of approved `9b7d19f`. Six files changed; no store, routes, workflow, WEX or pin change. CLI diagnostic is aggregate-only, guarded, releases its dedicated lock in finally, and appropriately leaves web-only facts unknown.
+
+**Independent CI/deployment verification:** [run 52031091822](https://github.com/CodeByNath/qldscubadive/actions/runs/52031091822), test job 160877495054 and deploy job 160877859253 success, including all diagnostic steps. Actual activation log: gateActive true, sequence 515, release `wex-studio-v1-a2c6f9bff7604eeefc657f59132d0bc39aa61d0c`, manifest verified, read-only state valid/nonMutating true. CLI effective memory 768 MiB, baseline 38.5 MiB, headroom about 729.5 MiB, estimated full-list 52 MiB fits. WP configured normal 256 MiB/admin 768 MiB are NOT effective web-limit proof. DB max packet 32 MiB vs estimated largest write 4 MiB + 4 KiB; column fits; 4 MiB/200 templates remaining at diagnostic time. Dedicated advisory-lock acquisition/held/release true, cross-session exclusion unknown. Pictures directory not yet created at diagnostic time, base CLI writable, HTTPS true, web write and disk quota unknown. No staging stress test.
+
+**Independent signed-in staging browser proof:** Reviewer found an authenticated Studio session and used a separate tab. Created a new Header named `QSD Audit Header 2026-12-27`, added Text to Main wrapper, set `QSD audit reef – 27 December 2026`, published (Publish became disabled), fully reloaded, reopened Templates, and confirmed the exact saved card preview, content, and Main wrapper/Text tree on reopen. This verifies the ordinary-sized create/edit/publish/reload path. Existing Owner Header was not edited. Audit template intentionally left on staging; can be removed with Owner approval. Picture upload, colours/profile persistence, consent notice, Account logo, and large-list/runtime concurrency not independently browser-verified. Do not treat Header proof as full Phase 2 acceptance or frontend rendering proof.
+
+**Next action belongs to Builder, not Reviewer:** accept and implement the narrowly bounded web memory guard proposed by Builder, with these safeguards. Use existing template store and limits only. Use actual request-process effective memory limit and usage, reserve and conservative expansion estimate; handle unlimited/unknown explicitly. Check before materializing a bounded read, and account for changing rows/concurrent writes with a cumulative recheck before decoding/accumulating/serializing as appropriate; do not rely on a separate aggregate preflight snapshot alone. Refuse safely with existing error conventions before exceeding safe headroom; preserve current row/byte caps, CAS and recovery semantics. Exercise normal small reads, low headroom, over-limit and concurrent/changing-size accounting; no hosting changes, no new public diagnostic endpoint, no schema or WEX changes. Keep tests and local lab evidence distinct. Run npm test/docs:check; commit/push only existing topic. Report exact SHA and tests; do not fast-forward staging with unreviewed memory-guard source. Reviewer will review exact candidate and grant bounded staging deployment if warranted. If a signed-in test session and synthetic image fixture are available, complete remaining isolated browser checks in parallel with this work; otherwise explicitly report unavailable rather than assigning the already-passed Header test back to Reviewer. No mutation of Owner data or singleton profile merely to test; no sign-in credentials or public sensitive diagnostics. Do not repeat existing diagnostics or wait for Owner approval of this bounded correction.
+
+Update existing roadmap/code map as warranted, retaining all passed evidence; set AWAITING REVIEWER REVIEW once code/tests are pushed. No main/production, public rendering, CSS kits, route assignment, forms, business data or other repo scope. Owner may begin ordinary-size Header layout work on current staging while this safeguard is addressed, but no final acceptance or production reliance.
+
+---
+
+## Previous Reviewer decision — 27 December 2026 (historical)
 
 **Verdict: Proceed with safeguards.** Reviewed exact topic `9b7d19f3ad532b965ca08df1c89d63281718c6a2`, one commit ahead of staging `1c0cb17be285d7268f28b5f0622e85cb4ea00b42`; four files, no workflow/WEX/pin change. The list now counts cumulative bytes/rows across batches and rejects before yielding beyond the bound; recovery delete ordering preserves copies on primary CAS failure. Repeated delete retries recovery cleanup; if cleanup fails after tombstone, API reports partial deletion truthfully. Recovery is explicitly one-step best effort, not lossless history. Tests target both failures. Local lab evidence is Builder-reported, not independently replayed; no push CI yet for correction.
 
