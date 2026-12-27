@@ -1,44 +1,42 @@
 # QSD Website Delivery — a published template on a staging test page
 
-Status: AWAITING REVIEWER REVIEW
-Phase: 4 — Website delivery, sections 1 to 5 of the WEX contract
-Actor: REVIEWER; the next product step is the Owner's Studio release
+Status: BUILDER ACTION REQUIRED
+Phase: 4 — Website delivery: connect and prove the publishing pipeline on staging
+Actor: BUILDER:CODER, once the Owner has published a real Header (see "Waiting for the Owner")
 Builder: CODER — Claude Code in QSD
 
-Owner direction, 27 December 2026 (in chat): build sections 1 to 5 of [the contract](https://github.com/CodeByNath/WEXdesigns/blob/a95bad394ea45fd39295036996e662721f711784/docs/integration/qsd-website-delivery.md) **on staging**, then report each "Done when" item that can be tested before the new Studio release. Do not touch the site's present header. Check first that the release loader accepts extra files. Leave `website()` off the adapters until the Owner has released the new Studio. The staging deployment was made under this direction, before Reviewer review.
+Owner assignment, 27 December 2026 (in chat): complete the publishing connection as **one** Builder package, staging deployment included, with one final report for Reviewer. This continues the sections 1–5 candidate `78763a8`, which had not been reviewed; its evidence is in this file at `8be459d`. Excluded: WEXdesigns, the present public Header, production, managed Pages.
 
 ## Delivered
 
-- **Commit:** `78763a8fd067d939f612cc4b97f63757890715b3` on the topic branch and `staging`. [Run 52075218239](https://github.com/CodeByNath/qldscubadive/actions/runs/52075218239) succeeded; the live marker names it. Not on `main` or production.
-- **Code Map:** `docs/code-map/website-delivery.md` in that commit.
-- **Release loader:** accepts more files, and a release without `website.json`. No change was needed.
-- **Server:** PHP 8.5.14 (web and CLI), WordPress 7.2, options table InnoDB.
-- **Page cache:** none in use: no SiteGround cache plugin, and responses say `x-proxy-cache: MISS`.
-- **Website release:** none yet. No WEX release has `website.json`; staging's Studio is on pointer 517.
-- **Page headers:** CSP `default-src 'none'; style-src 'self'; font-src 'self'; img-src <the pictures' hosts, else 'none'>; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, plus `nosniff`, `Referrer-Policy`, `noindex` and `Cache-Control: no-cache`. The host adds a second `Cache-Control: max-age=0`.
+- **Commit:** `99b1eafcbc81b8ac4bce9aa80c70b57a5e9b4ade` on `wex-studio-staging-package` and `staging`. [Run 52078488541](https://github.com/CodeByNath/qldscubadive/actions/runs/52078488541) passed, test and deploy; the live marker names it. Not on `main`.
+- **`website()`** on both adapters, offered only while `WebsiteRelease::matches()`: the website draws with exactly the Studio's release. After a failed copy or a Studio rollback it is not offered, and a slot with a version refuses Publish with 409.
+- **Local checks:** typecheck, 33 PHP test files, build, 28 JS checks, docs. CI ran `npm test` whole.
 
-## Done when
+## Results on staging
 
-| # | Result |
+| Check | Result |
 | --- | --- |
-| 1 | **Pass on staging.** All 84 checks from the shared cases on the server's PHP CLI. Byte-for-byte storage of every accepted pair: automated tests |
-| 2 | **Pass on staging.** Wrong digest and another template's part 400, missing version 409; record and version unchanged |
-| 3 | **Pass.** Staging: six at once left one whole pair. Local MariaDB: connection killed before each of 11 statements, always one whole pair; 360 racing publishes, none broken |
-| 4, 5 | **Wait** for the Studio release. Shown locally with WEX's test Header |
-| 6 | **Locally:** real WEX CSS and 72 fonts served by QSD, header drawn, no font failed. On staging it waits, including the host's effect on the CSS and font cache headers |
-| 7 | **Partly.** No cache to clear on staging; a failed clearing is logged and retried in tests |
-| 8 | **Partly.** On staging the slot was turned on and off, and the page showed what it had. With a header drawn: tests only |
-| 9 | **Pass on staging.** Signed out: 401 on state, switch, read, publish and delete. Another business: capability tests only |
-| 10 | **Pass on staging.** Home and signed-out `/studio/` are identical before and after; `/station/` differs only in its CSS version stamp |
+| Release 518 | Pointer, manifest digest and source `a95bad39…` confirmed. All 2 style sheets and 72 fonts that QSD serves match the manifest, with `nosniff`, right types and long cache times |
+| Adapters | Signed in, on release 518: `website()` answers `[]` and `null`, as nothing has a version yet |
+| Slot | Turned on, off, on. Fallback the same each time; records unchanged. **Now on**, showing "none shown" |
+| Signed out | 401 on state, switch, read, publish and delete (8 routes) |
+| Real Studio output | Publish pressed in the live Studio with every write held in the browser. The one request carried a version; QSD's own code, run locally, accepts and writes it, and refuses it with a changed record or another template's id. Nothing was stored |
+| Site | Home page has nothing from this work |
 
-Test records: one throwaway template, removed. Its revision marker (no content) stays, as after any delete. No Foundation was written.
+## The Header's identity: no decision needed
 
-## For the Owner
+The slot shows template `header`. The Studio's own **Header** card opens exactly that id, unused so far. `header-el-244ag2iciu4ufga7` is an added template, "QSD Audit Header 2026-12-27", with one line of text. It is not rekeyed, mapped or removed. The contract stands.
 
-1. The slot shows the template named `header`, as the contract says. The only template on staging is `header-el-244ag2iciu4ufga7`, which would **not** appear. Publish the Header under the id `header`, or WEX changes the contract.
-2. After the Studio release: open the Studio once, check QSD's copy, then assign the Builder to add `website()` and turn the slot on.
+## Waiting for the Owner
 
-## Limits
+1. Build a Header in the **Header** card, Save, then Publish.
+2. Make one real Foundation change and Publish it. None is stored on staging yet.
 
-- Once versions are stored, an older QSD would publish without them. The page then shows no header, never a wrong one.
-- If WEX publishes a rollback to a release QSD never copied, the website would take it. It refuses only releases it has already left.
+## Still to prove, then one Reviewer handoff
+
+Done-when 4, 5, 6 (security headers with a header drawn), 7 and 8 with real content: Save does not show; Publish does and survives reload; Desktop, Tablet and Mobile match the Studio; a Foundation change reaches the Header without changing its part; element overrides win; slot off with a real Header. Then the roadmap and Drive handover.
+
+## Going back
+
+Turn the slot off: `PUT studio/website/header` with `{"on": false}`. Records stay. To stop versions, redeploy `78763a8`; a slot that has a version then refuses Publish with 409. Never go below `66a7fb0` once a version 2 Foundation is stored.
