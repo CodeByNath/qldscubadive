@@ -1,7 +1,8 @@
 <?php
 
 /**
- * CLI-only entry point for `StudioStagingDiagnostic::report()` — printed as
+ * CLI-only entry point for `StudioStagingDiagnostic::report()`, plus
+ * `StudioStorageDiagnostic::report()` under `storage` — printed as
  * JSON to stdout, invoked over SSH by the `deploy-staging` CI job
  * immediately after a staging deploy so Reviewer/Owner get real-server
  * activation evidence without a browser session or wp-admin access.
@@ -30,7 +31,10 @@ while (!is_file($root . '/wp-load.php')) {
 define('WP_USE_THEMES', false);
 require $root . '/wp-load.php';
 
+$baseline = memory_get_usage(true);
+
 echo json_encode(
-    \QSD\Platform\Modules\StudioHost\StudioStagingDiagnostic::report(),
+    \QSD\Platform\Modules\StudioHost\StudioStagingDiagnostic::report()
+        + ['storage' => \QSD\Platform\Modules\StudioHost\StudioStorageDiagnostic::report($baseline)],
     JSON_PRETTY_PRINT
 ), PHP_EOL;

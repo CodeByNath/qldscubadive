@@ -173,11 +173,11 @@ Only after Security Phase 2 is accepted:
 
 ## Studio host
 
-The `/studio/` host and the staging release consumer (Phases 1–1L) are deployed to `staging` and accepted. Phase 2, website storage, is **deployed to `staging` at `1c0cb17` and not yet accepted**. A later correction on `wex-studio-staging-package` (list limit under concurrent edits, delete ordering) awaits review and is not deployed.
+The `/studio/` host and the staging release consumer (Phases 1–1L) are deployed to `staging` and accepted. Phase 2, website storage, is **on `staging` and not yet accepted**. That includes the reviewed correction for the list limit under concurrent edits and for delete ordering.
 
 - Templates and Foundation colours: `StudioRecordController` + `StudioRecordStore`, one `qsd_studio_*` options row per record, separate saved and published copies.
 - Template pictures: `StudioMediaController`, `uploads/qsd-studio/`. They are public by URL, including those used only in drafts, and need an https upload address.
-- Limits: 256 KiB a record, 4 MiB of live templates, 200 live templates. Staging's PHP memory limit has not been checked against them.
+- Limits: 256 KiB a record, 4 MiB of live templates, 200 live templates. Each staging deploy prints command-line memory, database, lock and picture-directory facts (`StudioStorageDiagnostic`). The web server's own memory limit is still unknown.
 - Recovery: best effort and one step. The copy about to be replaced is kept in a `qsd_studio_prev:` row; a failed save can drop the older one. An administrator restores it in the database; there is no screen for it.
 - Picture library thumbnails show at natural size until WEX supplies a presentation for them.
 - WEX connection: `app/modules/studio-host/js/studio-host-adapters.js`.
