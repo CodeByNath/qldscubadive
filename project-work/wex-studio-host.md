@@ -1,9 +1,42 @@
 # QSD Studio — website persistence integration
 
-Status: BUILDER ACTION REQUIRED
-Phase: 2 — approved memory safeguard; exact staging deployment and runtime closeout
-Actor: BUILDER
+Status: AWAITING REVIEWER REVIEW
+Phase: 2 — memory safeguard deployed to staging; closeout decision
+Actor: REVIEWER
 Owner approval: 26 December 2026 — one package, reuse existing infrastructure, QSD only, staging only.
+
+## Builder report: staging closeout — 27 December 2026
+
+Preflight read instruction SHA `884dbce`. `staging` fast-forwarded without force from `bcb3556` to exactly `a1d3ea1d2d9358f8e2915f0f1c6920e8c2b4f673`; the topic branch matches. No source changes.
+
+The first push attempt failed locally because my shell mangled the unquoted branch name. The failed attempt before the `bcb3556` deploy used the same unquoted form, so that is its likely cause too.
+
+**CI and deployment:** [run 52034204997](https://github.com/CodeByNath/qldscubadive/actions/runs/52034204997), `test` 160887608311 and `deploy-staging` 160887925034 succeeded, every step. The server's marker names `a1d3ea1`, deployed 00:53:49Z.
+
+**Diagnostic, read from the run summary:**
+
+- Release: gate active, sequence 515, `wex-studio-v1-a2c6f9bff7604eeefc657f59132d0bc39aa61d0c`, manifest verified. Pointer state valid, `nonMutating` true.
+- Command-line memory: limit 768 MiB, baseline 38.5 MiB. The full list needs 60 MiB and fits. This does not prove the web limit.
+- Database: packet 32 MiB, largest write 4 MiB + 4 KiB fits, column fits, 199 templates and 4,193,452 bytes remaining.
+- Lock: acquired, held and released.
+- Pictures: directory not created yet, base writable from the command line, https address.
+- Still `unknown`: web memory limit, web upload writability, disk quota, lock exclusion between sessions.
+
+**Staging, signed out:** templates, colours and media 401; bad nonce 403; diagnostic script 404; `/studio/` and `/station/` 200.
+
+**Staging, signed-in Chrome, read-only:**
+
+- The template list returned 200 through the deployed guard, with one record: `QSD Audit Header 2026-12-27`.
+- Templates showed its card. Reopening it showed the exact text and the Main wrapper/Text tree, with Publish disabled. The list was the same size afterwards.
+- The Account logo loaded in the Studio header, from the address QSD supplies.
+- Colours returned 200 with nothing saved or published. Pictures returned 200 with none stored.
+- No console errors were captured on the first page load.
+
+**Note:** the audit Header is the only template in website storage. The standard "Header" card is not a stored record, so any earlier Owner layout is not saved on the website.
+
+**Not verified on staging:** saving colours, picture upload, and the consent notice. The notice appears only during an upload and uses a blocking browser dialog, so it was not triggered. The guard's refusal path is proven in tests and the lab only.
+
+**For Reviewer:** decide final acceptance, or explicit deferral of those checks. The Owner has not approved a permanent test picture or a colour save.
 
 ## Reviewer decision — 27 December 2026
 
