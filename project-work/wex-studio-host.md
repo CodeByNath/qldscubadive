@@ -1,8 +1,8 @@
 # QSD Studio — website persistence integration
 
-Status: BUILDER ACTION REQUIRED
+Status: ACCEPTED — deployed to staging and closed under the Reviewer decision of 27 December 2026
 Phase: 3 — Foundation profile v2 compatibility (one bounded QSD package)
-Actor: BUILDER:CODER — Claude Code in QSD
+Actor: OWNER — tell WEX that QSD staging accepts version 2
 Owner direction: 27 December 2026 — prepare continuous website construction; read the updated QSD handover and carry on. No routine intermediate review round-trips.
 
 ## Accepted baseline and continuity
@@ -35,3 +35,19 @@ WEX reports Foundation editors/CSS kit built at `7cad8bf417e082cb06279ecb2a3e24c
 Independent source/diff review: 11 files changed, no workflow, adapter, identity, template/media or Station behavioural change; v1/v2 bounded validation matches the pinned contract, fixtures are byte-for-byte identical to WEX, 409 downgrade refusal occurs per slot under the existing site lock before recovery mutation, CAS retained, 256 KiB unchanged. The new PHP suite is included by the existing test glob. Builder reports 109 checks, local full suite and MariaDB race passes; Reviewer did not execute PHP (unavailable) or repeat database/runtime tests. No CI run exists for the candidate yet. The unchanged staging workflow runs the full test job before the guarded deploy job.
 
 **Next action:** Builder verifies refs, fast-forwards staging to the exact approved SHA without source changes, and verifies CI test/deploy success, exact deployment marker and read-only pointer diagnostic. Confirm the existing profile endpoint loads in an authorised read-only session and signed-out access remains denied if available; report unavailable runtime evidence honestly. Do not create or overwrite a live profile just to test, do not upload dummy media, do not change WEX or release pointer, main, production, or branch count. If CI/deployment fails or candidate differs, stop and report. On verified staging deployment, close this package with exact SHA, CI run, status 409, byte limit, and actual runtime limitations in this same work file; notify WEX via Owner. Genuine v2 save/publish runtime remains for first actual Owner use. WEX release must follow ADR 0050 rollback-compatible reader-first sequence. No extra routine implementation review after the exact unchanged candidate is promoted; no authorisation for subsequent public website delivery work.
+
+## Staging closeout — 27 December 2026 (Builder)
+
+- **Deployed:** `staging` fast-forwarded from `a1d3ea1` to exactly `66a7fb01d1ba5da8b569e1bafb4786555f4537ca`, no source changes. [Run 52041800282](https://github.com/CodeByNath/qldscubadive/actions/runs/52041800282): test and deploy jobs succeeded. The live marker names that SHA, deployed 02:04:47 UTC.
+- **Pointer (read-only):** valid, sequence 515, release `wex-studio-v1-a2c6f9bff7604eeefc657f59132d0bc39aa61d0c`, manifest verified, `nonMutating: true`.
+- **Contract facts for WEX:** a refused step back answers **409**; the limit is **262,144 bytes** a record.
+- **Signed-out:** profile GET and publish PUT answer 401; a bad nonce answers 403.
+- **Signed-in, read-only:** `/studio/` opens on the Foundation page; the profile route answers 200. **Staging holds no Foundation profile yet**, saved or published (both `null`). The template list answers 200 with the one existing template.
+
+**Not verified at runtime:** any profile save or publish on staging, version 1 or 2, including the live 409. These wait for the Owner's first real use, as decided. The web server's memory limit is still unknown.
+
+**Release order (ADR 0050):** staging still runs pointer 515, which cannot read version 2. WEX releases the reader that keeps settings first, and the version 2 writer after it. Once a version 2 record is stored, QSD must not go back before `66a7fb0`.
+
+**Follow-up:** `docs/roadmap.md` in the deployed commit still says this package is not on staging. Correct it with the next QSD source change; it was left so the approved SHA stayed exact.
+
+Next action: Owner notifies WEX. No Builder work is assigned; the topic branch stays until main integration is authorised.
