@@ -1,9 +1,47 @@
 # QSD Studio — website persistence integration
 
-Status: BUILDER ACTION REQUIRED
-Phase: 2 — Header persistence staging-proven; one bounded memory safeguard remains
-Actor: BUILDER
+Status: AWAITING REVIEWER REVIEW
+Phase: 2 — Header persistence staging-proven; memory safeguard pushed, not deployed
+Actor: REVIEWER
 Owner approval: 26 December 2026 — one package, reuse existing infrastructure, QSD only, staging only.
+
+## Builder report: memory safeguard — 27 December 2026
+
+Preflight read instruction SHA `1438b69`. Candidate for review: topic `wex-studio-staging-package` at `a1d3ea1d2d9358f8e2915f0f1c6920e8c2b4f673`, two commits on deployed `bcb3556`:
+
+- `22812ef`: the safeguard. It was pushed with the Code Map two words over its limit, so `docs:check` fails at that commit.
+- `a1d3ea1`: fixes that, documentation only.
+
+`staging` is still `bcb3556`. Topic pushes do not run CI, so there is no CI evidence yet.
+
+**How the list works now** (`StudioRecordStore::templates()`, new `StudioMemoryGuard.php`), for each batch of 20:
+
+1. Measure row sizes only, then check the 4 MiB and 200-template caps.
+2. Check this request's own `memory_limit` and memory in use: 13 times the bytes to come, 3 times those already decoded, plus an 8 MiB reserve.
+3. Read only rows no larger than measured. A row that grew is not loaded, and the list fails closed.
+4. Check memory again before each decode, and once more before the response is built.
+
+No limit (`-1`) passes, leaving the existing caps. An unreadable limit is refused. Refusals use the existing 500 error. Writes, locking, compare-and-swap, recovery and routes are unchanged. The deployed CLI diagnostic's `fullListNeeds` now uses the guard's figures: 60 MiB instead of 52, because it includes the reserve.
+
+**Tests at `a1d3ea1`:** typecheck, 30 PHP test files, build, 28/28 JS and docs:check pass. New cases: exact fit and one byte short, nothing read on refusal, unlimited and unreadable limits, a later batch counting earlier ones, memory falling before a decode and before the response, rows growing, shrinking or deleted between measuring and reading.
+
+**Local lab only** (WordPress, MariaDB, real web requests, 3.99 MiB of the densest legal templates):
+
+| Web limit | Candidate | Deployed `bcb3556` |
+|---|---|---|
+| 24 large rows | Clear error at 40–72M, served at 80M and above | Crashes at 40–52M, served from 56M |
+| 139 rows, 7 batches | Clear error at 40–66M, served at 68M and above | Crashes at 40–48M, served from 52M |
+| One small template | Served at 40M | Not run |
+
+The candidate never crashed. Peak was 58.8 MiB. It is cautious: near full storage it refuses some lists that would just fit. Six simultaneous creates, a held lock, a writer between batches, failed writes and the end-to-end checks passed again.
+
+**Not covered:** opening or saving a single record has no memory check. Each stays bounded by the 256 KiB record limit.
+
+**Browser checks unavailable:** this session has no signed-in Studio browser. Picture upload, colours, consent notice and Account logo remain unverified on staging. The passed Header test was not repeated, and nothing on staging was changed.
+
+**For Reviewer:** review `a1d3ea1` and decide on staging deployment. Phase 2 stays open.
+
+---
 
 ## Latest Reviewer cycle — 27 December 2026 (supersedes earlier next-action instructions below)
 
