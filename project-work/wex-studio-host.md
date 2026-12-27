@@ -1,8 +1,8 @@
 # QSD Studio — website persistence integration
 
-Status: BUILDER ACTION REQUIRED
-Phase: 2 — corrected staging deployment and runtime diagnostic
-Actor: BUILDER:CODER
+Status: AWAITING REVIEWER REVIEW
+Phase: 2 — corrected store and storage diagnostic deployed to staging
+Actor: REVIEWER
 Owner approval: 26 December 2026 — one package, reuse existing infrastructure, QSD only, staging only.
 
 ## Reviewer decision — 27 December 2026
@@ -17,3 +17,27 @@ Independently verified staging CI run [51959794595](https://github.com/CodeByNat
 2. Run npm test/docs:check, push exact diagnostic-only child on existing topic, verify ancestry and fast-forward staging (no main merge/production/fifth branch). Review authorizes this bounded diagnostics-only change plus corrected store for staging; if other source changes needed, stop and hand back first. Capture exact SHA, successful CI/deploy jobs and non-secret diagnostic facts. Existing staging deployment's pointer 515 is already verified; check newly deployed release >=515.
 3. Preserve prior local-lab evidence distinctly. Do not run a large staging list test unless real web headroom and isolated test scope are established; never modify Owner records or raise hosting limits. If web memory capacity remains unknown, report it and propose a narrowly bounded runtime guard or obtain authorized evidence, do not claim acceptance. Complete remaining authenticated editor checks from prior handoff when a platform-manager session is available; sign-in via /station/, not wp-admin. Reviewer will coordinate a sign-in only after corrected staging deployment if still missing. No public rendering, CSS kits, route/page assignment, forms, linked components, business data or unrelated changes.
 4. Update existing roadmap/Code Map accurately; report check-by-check staging vs lab vs unverified, exact pushed SHA and CI evidence in this file, set AWAITING REVIEWER REVIEW. Stop. Phase 2 remains open until final runtime evidence; no automatic source integration or production.
+
+## Builder report — 27 December 2026
+
+Preflight read instruction SHA `3e8eca5`. Pushed and deployed: [`bcb35566d53377df2c02af519915a587adb13d77`](https://github.com/CodeByNath/qldscubadive/commit/bcb35566d53377df2c02af519915a587adb13d77), one commit on reviewed `9b7d19f`. Topic and `staging` both point to it (fast-forward from `1c0cb17`). The first staging push failed with its reason not captured; the same plain push then succeeded. No force.
+
+**Change:** new `StudioStorageDiagnostic.php`, printed under `storage` by the existing CLI script; `tests/studio-storage-diagnostic.php`; Code Map, module CLAUDE.md, roadmap. The store, routes, workflow and WEX are untouched, and the existing release fields are unchanged.
+
+**Read the values, Builder cannot:** run [52031091822](https://github.com/CodeByNath/qldscubadive/actions/runs/52031091822), job 160877859253, step "Studio staging activation diagnostic". GitHub shows them only when signed in. Please record `storage.*`, and confirm `storedSequence` >= 515 and `manifestVerified`.
+
+| Check | Staging | Lab or tests | Unverified |
+|---|---|---|---|
+| CI | `test` 160877495054 and `deploy-staging` 160877859253 succeeded, every step | Local: typecheck, 30 PHP tests, build, 28/28 JS, docs:check passed | |
+| Deployed SHA | Server's deployment marker names `bcb3556` | | |
+| Diagnostic | Step succeeded | Real script on WordPress and MariaDB: totals matched a direct query, Studio rows unchanged, 40M limit reported as too small | Staging values |
+| HTTP denial | Script 404, empty body | 404 | |
+| Access | Signed out: templates, colours, media 401; bad nonce 403; `/studio/`, `/station/` 200 | Earlier lab run | Signed in |
+| List limit, delete order | Code deployed, not exercised | List limit in lab; delete order in tests | Staging behaviour |
+| Editor, colours, pictures, consent notice, Account logo | | Not run in a browser | All |
+
+**Always reported `unknown`:** web memory limit, disk quota, lock exclusion between sessions (one connection cannot show it), and whether the web server's user can write pictures. CLI values do not prove these. No large list test was run on staging.
+
+**Web memory proposal, not implemented:** before `templates()` reads rows, compare the web process's own remaining memory with 13 times the current live template bytes, and refuse with a clear error if it will not fit. It scales with real use, so small sites are unaffected, and needs no host setting. 13 is the diagnostic's figure: 48.4 MiB measured for 4 MiB, rounded up.
+
+**For Reviewer:** review `bcb3556`; record the diagnostic values; accept or refuse the memory proposal; coordinate the `/station/` sign-in for the remaining editor checks. Phase 2 stays open.
