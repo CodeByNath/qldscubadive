@@ -272,13 +272,14 @@ $wpdb->duringWrite = static function () use ($wpdb): void {
 check($controller->saveTemplate($put('header', $make('header', 'three')))->status === 500, 'a failed record write is reported');
 $wpdb->failOn = '';
 check($wpdb->rows['qsd_studio_template:header'] === $record && !$wpdb->locked, 'saved and published are unchanged and the lock is released');
-check($recovery() === $make('header', 'two'), 'recovery is one best-effort step: it now holds the still-current copy');
+check($recovery() === $make('header', 'one'), 'and so is the recovery copy, written in the same transaction');
 $wpdb->failOn = 'UPDATE';
 check($controller->removeTemplate($get('header'))->status === 500, 'a failed delete is reported');
 check($wpdb->rows['qsd_studio_template:header'] === $record && $recovery() !== null, 'a failed delete keeps the record and its recovery copy');
 $wpdb->failOn = 'DELETE';
-check($controller->removeTemplate($get('header'))->status === 500 && $recovery() !== null, 'an uncleared recovery copy is reported');
-check($controller->removeTemplate($get('header'))->data === ['persisted' => true, 'revision' => 4] && $recovery() === null, 'deleting again clears it without a new revision');
+check($controller->removeTemplate($get('header'))->status === 500 && $recovery() !== null, 'a delete that fails halfway is reported and undone');
+check($wpdb->rows['qsd_studio_template:header'] === $record, 'with the record as it was');
+check($controller->removeTemplate($get('header'))->data === ['persisted' => true, 'revision' => 4] && $recovery() === null, 'deleting again removes both');
 $wpdb->rows = $kept;
 
 echo "\nparity with the WEX schemas\n";

@@ -6,6 +6,7 @@ use QSD\Platform\Core\PlatformAccess;
 use QSD\Platform\Modules\Account\Support\AccountMedia;
 use QSD\Platform\Modules\Account\Support\AccountRepository;
 use QSD\Platform\Modules\Account\Support\AccountSchema;
+use QSD\Platform\Modules\StudioHost\Website\WebsiteRelease;
 
 /**
  * Versioned delivery for the WEX-supplied Studio bundle.
@@ -36,8 +37,11 @@ class StudioAssetGateway
      *     reads the real Account Brand projection via AccountRepository/AccountMedia.
      * @param StudioReleaseLock|null $releaseLock Test seam only; production uses the real QSD-approved pin.
      */
-    public function __construct(?callable $resolveLogoUrl = null, ?StudioReleaseLock $releaseLock = null)
-    {
+    public function __construct(
+        ?callable $resolveLogoUrl = null,
+        ?StudioReleaseLock $releaseLock = null,
+        private WebsiteRelease $websiteRelease = new WebsiteRelease()
+    ) {
         $this->resolveLogoUrl = $resolveLogoUrl === null
             ? static fn(): ?string => self::currentLogoUrlFromAccount()
             : \Closure::fromCallable($resolveLogoUrl);
@@ -64,6 +68,9 @@ class StudioAssetGateway
         if ($release === null) {
             return;
         }
+
+        // The website's CSS must be no older than the Studio that publishes for it.
+        $this->websiteRelease->follow($release, $this->releaseLock->assetUrl(...));
 
         $this->outputRuntimeConfig();
 

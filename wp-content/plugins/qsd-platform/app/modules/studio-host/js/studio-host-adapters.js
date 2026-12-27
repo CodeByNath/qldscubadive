@@ -26,20 +26,26 @@
     return result;
   };
 
+  /* A newer Studio publishes the record's exact text with its website version;
+     without one the record is sent as before. website() is not offered yet: the
+     Studio sends versions only once it is (WEX ADR 0051). */
+  const published = (record, made, version) =>
+    made === undefined ? record : { record: made.record, version: JSON.stringify(made[version]) };
+
   const at = (id) => `templates/${encodeURIComponent(id)}`;
   globalThis.wexStudioHostOptions = {
     ...globalThis.wexStudioHostOptions,
     templateAdapter: {
       load: (id) => request(at(id)),
       save: (template) => request(at(template.id), 'PUT', template),
-      publish: (template) => request(`${at(template.id)}/publish`, 'PUT', template),
+      publish: (template, made) => request(`${at(template.id)}/publish`, 'PUT', published(template, made, 'part')),
       list: () => request('templates'),
       remove: (id) => request(at(id), 'DELETE'),
     },
     foundationProfileAdapter: {
       load: () => request('foundation-profile'),
       save: (profile) => request('foundation-profile', 'PUT', profile),
-      publish: (profile) => request('foundation-profile/publish', 'PUT', profile),
+      publish: (profile, made) => request('foundation-profile/publish', 'PUT', published(profile, made, 'foundation')),
     },
   };
 

@@ -183,9 +183,12 @@ final class StudioRecordValidator
         return json_last_error() === JSON_ERROR_NONE && $value instanceof \stdClass ? $value : null;
     }
 
-    /** Every required key present, and nothing outside required + optional. */
-    private static function hasKeys(\stdClass $object, array $required, array $optional = []): bool
+    /** An object with every required key present, and nothing outside required + optional. */
+    public static function hasKeys(mixed $object, array $required, array $optional = []): bool
     {
+        if (!$object instanceof \stdClass) {
+            return false;
+        }
         $keys = array_map('strval', array_keys((array) $object));
 
         return array_diff($required, $keys) === [] && array_diff($keys, $required, $optional) === [];
@@ -213,7 +216,7 @@ final class StudioRecordValidator
             return false;
         }
         if (property_exists($element, 'link')
-            && (!self::matches(self::LINK, $element->link) || self::length($element->link) > 2048)
+            && !self::isLink($element->link)
         ) {
             return false;
         }
@@ -252,8 +255,20 @@ final class StudioRecordValidator
         return $image instanceof \stdClass
             && self::hasKeys($image, ['src', 'alt'])
             && is_string($image->alt) && self::length($image->alt) <= 500
-            && is_string($image->src) && self::length($image->src) <= 2048
-            && preg_match('~^https://[^\s/?#]+(?:[/?#].*)?$~isuD', $image->src) === 1;
+            && self::isPicture($image->src);
+    }
+
+    /** Where a link may go. Also the rule for a website version's links. */
+    public static function isLink(mixed $value): bool
+    {
+        return self::matches(self::LINK, $value) && self::length($value) <= 2048;
+    }
+
+    /** Where a picture may come from: https only. */
+    public static function isPicture(mixed $value): bool
+    {
+        return is_string($value) && self::length($value) <= 2048
+            && preg_match('~^https://[^\s/?#]+(?:[/?#].*)?$~isuD', $value) === 1;
     }
 
     private static function isCode(mixed $value): bool
@@ -281,7 +296,8 @@ final class StudioRecordValidator
         return (string) preg_replace('/^[\s\x{FEFF}]+|[\s\x{FEFF}]+$/u', '', $value);
     }
 
-    private static function length(string $value): int
+    /** In UTF-16 units, as the browser counts. */
+    public static function length(string $value): int
     {
         return (int) preg_match_all('/./su', $value) + (int) preg_match_all('/[\x{10000}-\x{10FFFF}]/u', $value);
     }

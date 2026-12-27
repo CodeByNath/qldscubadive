@@ -35,6 +35,7 @@ function wp_json_encode(mixed $value): string|false { return json_encode($value)
 function get_transient(string $key): mixed { global $__transients; return $__transients[$key] ?? false; }
 function set_transient(string $key, mixed $value, int $ttl): bool { global $__transients; $__transients[$key] = $value; return true; }
 
+require_once __DIR__ . '/autoload.php';
 require_once __DIR__ . '/../src/Core/PlatformAccess.php';
 require_once __DIR__ . '/../src/Modules/Account/Support/AccountMedia.php';
 require_once __DIR__ . '/../src/Modules/StudioHost/StudioHostModule.php';

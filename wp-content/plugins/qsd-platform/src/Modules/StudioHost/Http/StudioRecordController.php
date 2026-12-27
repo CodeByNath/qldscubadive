@@ -6,12 +6,18 @@ use QSD\Platform\Core\PlatformAccess;
 use QSD\Platform\Modules\StudioHost\StudioRecordStore;
 use QSD\Platform\Modules\StudioHost\StudioRecordValidator as Validator;
 use QSD\Platform\Modules\StudioHost\StudioStorageFailure;
+use QSD\Platform\Modules\StudioHost\Website\WebsiteCache;
+use QSD\Platform\Modules\StudioHost\Website\WebsiteVersion;
 
 /**
  * The REST side of WEX's `templateAdapter` and `foundationProfileAdapter`: two
  * typed resources, nothing generic. The business is whichever site the signed-in
  * session is on; no route accepts a business identifier. Every route requires
  * the platform capability and a valid REST nonce.
+ *
+ * A Publish may carry the record's website version (WEX ADR 0051): the body is
+ * then `{record, version}`, two texts, each stored as it is, both or neither.
+ * After each successful Publish or removal the website's pages are cleared.
  *
  * Bodies are validated, then stored as received. Responses decode to objects so
  * an empty `{}` is returned as `{}`.
@@ -20,7 +26,10 @@ class StudioRecordController
 {
     private const ID = '(?P<id>[a-z0-9]+(?:-[a-z0-9]+)*)';
 
-    public function __construct(private StudioRecordStore $store) {}
+    /** Two texts inside JSON at most double in size. */
+    private const MAX_PAIR = 2 * (Validator::MAX_BYTES + WebsiteVersion::MAX_BYTES) + 64;
+
+    public function __construct(private StudioRecordStore $store, private WebsiteCache $cache = new WebsiteCache()) {}
 
     public function register(): void
     {
@@ -94,9 +103,12 @@ class StudioRecordController
             return $this->refuse('That template id is not valid.');
         }
 
-        return $this->guard(fn(): \WP_REST_Response => $this->receipt(
-            $this->store->remove(StudioRecordStore::TEMPLATE_PREFIX . $id)
-        ));
+        return $this->guard(function () use ($id): \WP_REST_Response {
+            $revision = $this->store->remove(StudioRecordStore::TEMPLATE_PREFIX . $id);
+            $this->cache->clear();
+
+            return $this->receipt($revision);
+        });
     }
 
     public function loadProfile(): \WP_REST_Response
@@ -132,28 +144,52 @@ class StudioRecordController
 
     private function writeTemplate(\WP_REST_Request $request, string $slot): \WP_REST_Response
     {
-        $id     = $this->templateId($request);
-        $json   = (string) $request->get_body();
-        $record = Validator::template($json);
-        if ($id === null || $record === null || $record->id !== $id) {
+        $id               = $this->templateId($request);
+        [$json, $version] = $this->body($request, $slot);
+        $record           = Validator::template($json);
+        if ($id === null || $record === null || $record->id !== $id
+            || ($version !== null && WebsiteVersion::part($version, $json, $id) === null)
+        ) {
             return $this->refuse('That template could not be accepted.');
         }
 
-        return $this->guard(fn(): \WP_REST_Response => $this->receipt(
-            $this->store->put(StudioRecordStore::TEMPLATE_PREFIX . $id, $slot, $json)
-        ));
+        return $this->store(StudioRecordStore::TEMPLATE_PREFIX . $id, $slot, $json, $version);
     }
 
     private function writeProfile(\WP_REST_Request $request, string $slot): \WP_REST_Response
     {
-        $json = (string) $request->get_body();
-        if (Validator::profile($json) === null) {
+        [$json, $version] = $this->body($request, $slot);
+        if (Validator::profile($json) === null || ($version !== null && WebsiteVersion::foundation($version, $json) === null)) {
             return $this->refuse('That Foundation profile could not be accepted.');
         }
 
-        return $this->guard(fn(): \WP_REST_Response => $this->receipt(
-            $this->store->put(StudioRecordStore::PROFILE_KEY, $slot, $json)
-        ));
+        return $this->store(StudioRecordStore::PROFILE_KEY, $slot, $json, $version);
+    }
+
+    /** The record's exact text, and its website version when a Publish carries one. @return array{string, ?string} */
+    private function body(\WP_REST_Request $request, string $slot): array
+    {
+        $body = (string) $request->get_body();
+        if ($slot !== 'published' || strlen($body) > self::MAX_PAIR) {
+            return [$body, null];
+        }
+        $pair = json_decode($body);
+
+        return Validator::hasKeys($pair, ['record', 'version']) && is_string($pair->record) && is_string($pair->version)
+            ? [$pair->record, $pair->version]
+            : [$body, null];
+    }
+
+    private function store(string $key, string $slot, string $json, ?string $version): \WP_REST_Response
+    {
+        return $this->guard(function () use ($key, $slot, $json, $version): \WP_REST_Response {
+            $revision = $this->store->put($key, $slot, $json, $version);
+            if ($slot === 'published') {
+                $this->cache->clear();
+            }
+
+            return $this->receipt($revision);
+        });
     }
 
     /** From the URL only: a JSON body's own `id` would otherwise take precedence. */

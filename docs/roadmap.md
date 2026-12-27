@@ -178,15 +178,24 @@ The `/studio/` host and the staging release consumer (Phases 1–1L) are deploye
 - Templates and Foundation colours: `StudioRecordController` + `StudioRecordStore`, one `qsd_studio_*` options row per record, separate saved and published copies.
 - Template pictures: `StudioMediaController`, `uploads/qsd-studio/`. They are public by URL, including those used only in drafts, and need an https upload address.
 - Limits: 256 KiB a record, 4 MiB of live templates, 200 live templates. Each staging deploy prints command-line memory, database, lock and picture-directory facts (`StudioStorageDiagnostic`). The web server's own memory limit is still unknown, so the template list checks its own request's memory and returns an error when it will not fit (`StudioMemoryGuard`, accepted and deployed on staging).
-- Recovery: best effort and one step. The copy about to be replaced is kept in a `qsd_studio_prev:` row; a failed save can drop the older one. An administrator restores it in the database; there is no screen for it.
+- Recovery: one step. The copy last replaced is kept in a `qsd_studio_prev:` row, written in the same transaction. An administrator restores it in the database; there is no screen for it.
 - Picture library thumbnails show at natural size until WEX supplies a presentation for them.
 - WEX connection: `app/modules/studio-host/js/studio-host-adapters.js`.
 - Checked: CI, and a local WordPress 7.2 with MariaDB. On staging, signed-out and bad-nonce requests are refused, and the Reviewer created, published, reloaded and reopened a Header in a signed-in browser. The Builder subsequently reported signed-in read-only confirmation of the Account logo and the persisted Header. Real colour writes and picture uploads remain unverified.
-- Not in this phase: showing published templates on the public website, page routing, menus, forms, live service data.
+- Not in this phase: page routing, menus, forms, live service data.
+
+### Website delivery (Owner direction, 27 December 2026)
+
+Contract: [WEX ADR 0051 for QSD](https://github.com/CodeByNath/WEXdesigns/blob/a95bad394ea45fd39295036996e662721f711784/docs/integration/qsd-website-delivery.md). Code Map: [Website Delivery](code-map/website-delivery.md).
+
+- **Built (sections 1–5):** a Publish that carries a website version, its check and writer, QSD's own copy of a release's CSS and fonts, and `/website-test/` with a `header` slot, off by default. Staging only.
+- **Waiting for the Owner:** releasing the Studio that sends versions. No WEX release has a `website.json` yet, so the page has nothing to draw with.
+- **Then:** open the Studio once so that QSD copies that release, check the copy, add `website()` to both adapters, turn the slot on, and publish the Header and Foundation again.
+- **Not decided or built:** other slots, page addresses, production, and values that change by visitor or date.
 
 ### Foundation profile version 2 (QSD Builder, 27 December 2026)
 
-**Status:** built on `wex-studio-staging-package`; not yet reviewed or on `staging`. QSD accepts versions 1 and 2 and checks only the shape of `settings`. Version 1 over a stored version 2 is refused with status 409, separately for the saved and published copies, and changes nothing. The limit stays 256 KiB a record. Once a version 2 record is stored, QSD must not go back to a release before this one: that release would answer 500 for the profile, though the stored record would stay intact. Tests: `tests/studio-foundation-profile.php`, with WEX's shared fixtures copied unchanged. The assignment follows.
+**Status:** accepted and on `staging` at `66a7fb01d1ba5da8b569e1bafb4786555f4537ca` (run 52041800282). QSD accepts versions 1 and 2 and checks only the shape of `settings`. Version 1 over a stored version 2 is refused with status 409, separately for the saved and published copies, and changes nothing. The limit stays 256 KiB a record. Once a version 2 record is stored, QSD must not go back to a release before this one: that release would answer 500 for the profile, though the stored record would stay intact. Tests: `tests/studio-foundation-profile.php`, with WEX's shared fixtures copied unchanged. The assignment follows.
 
 The Owner's direction is to establish the website-build pipeline first, then use direct WEX instructions without routine cross-repository review loops. QSD owns storage and host delivery; WEX owns design registration, controls and CSS. The one-time QSD compatibility work is next. The accepted WEX contract is pinned to `efed38b233b921d55fe2aa3bdbc3a316678b282e`:
 

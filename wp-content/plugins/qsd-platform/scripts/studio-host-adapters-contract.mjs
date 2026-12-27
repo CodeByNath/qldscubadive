@@ -45,6 +45,16 @@ assert.deepEqual(calls.map((c) => `${c.method} ${c.url.split('/studio/')[1]}`), 
 ]);
 assert.ok(calls.every((c) => c.headers['X-WP-Nonce'] === 'n1'), 'every request carries the nonce');
 assert.equal(calls[0].body, JSON.stringify(template));
+assert.equal(calls[1].body, JSON.stringify(template), 'a Publish without a website version is sent as before');
+
+// A newer Studio adds the record's exact text and its website version.
+const record = '{ "id": "header", "name": "Récif \\"a\\" 🤿" }';
+await templateAdapter.publish(template, { record, part: { schema: 'wex-website-part@1' } });
+await foundationProfileAdapter.publish({ colours: {} }, { record, foundation: { schema: 'wex-website-foundation@1' } });
+assert.deepEqual(calls.slice(-2).map((c) => JSON.parse(c.body)), [
+  { record, version: '{"schema":"wex-website-part@1"}' }, { record, version: '{"schema":"wex-website-foundation@1"}' },
+], 'both are sent as texts');
+assert.ok(!('website' in templateAdapter) && !('website' in foundationProfileAdapter), 'website() is not offered before the Owner releases the new Studio');
 
 reply = { ok: false, body: { message: 'Refused.' } };
 await assert.rejects(templateAdapter.save(template), /Refused/);

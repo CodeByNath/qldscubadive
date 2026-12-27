@@ -1,0 +1,49 @@
+<?php
+
+namespace QSD\Platform\Modules\StudioHost\Website;
+
+/**
+ * WebsiteCache — makes visitors get the new page after a Publish or removal.
+ * Called once the write has ended. A failure never undoes the write: it is
+ * logged with the page and the reason, and tried again later.
+ *
+ * SiteGround's page cache is cleared through its own plugin when that is
+ * active. Without it the host keeps no copy of WordPress pages, so there is
+ * nothing to clear, and the page tells browsers to ask every time.
+ */
+final class WebsiteCache
+{
+    public const RETRY         = 'qsd_website_clear_again';
+    private const MAX_ATTEMPTS = 5;
+
+    /** @var \Closure(string): void throws when the page could not be cleared */
+    private \Closure $purge;
+
+    /** @param (\Closure(string): void)|null $purge test seam only */
+    public function __construct(?\Closure $purge = null)
+    {
+        $this->purge = $purge ?? static function (string $url): void {
+            if (function_exists('sg_cachepress_purge_cache') && sg_cachepress_purge_cache($url) === false) {
+                throw new \RuntimeException('the page cache refused');
+            }
+        };
+    }
+
+    public function register(): void
+    {
+        add_action(self::RETRY, [$this, 'clear']);
+    }
+
+    /** Every page that can have a slot. There is one. */
+    public function clear(int $attempt = 1): void
+    {
+        try {
+            ($this->purge)(WebsitePage::url());
+        } catch (\Throwable $problem) {
+            error_log('QSD website: ' . WebsitePage::PATH . " was not cleared (attempt {$attempt}): {$problem->getMessage()}");
+            if ($attempt < self::MAX_ATTEMPTS) {
+                wp_schedule_single_event(time() + 60 * $attempt, self::RETRY, [$attempt + 1]);
+            }
+        }
+    }
+}

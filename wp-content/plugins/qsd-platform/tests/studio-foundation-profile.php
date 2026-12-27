@@ -129,7 +129,7 @@ $wpdb->rows = [];
 $write('saved', $old);
 $raced = json_encode(['revision' => 9, 'saved' => $new, 'published' => null]);
 $wpdb->duringWrite = static function () use ($wpdb, $raced): void {
-    $wpdb->rows[ROW] = $raced;
+    $wpdb->storedElsewhere(ROW, $raced);
 };
 check($write('saved', $body(V1, '#000007'))->status === 500 && $wpdb->rows[ROW] === $raced, 'version 1 does not land on a record that became version 2 after the check');
 

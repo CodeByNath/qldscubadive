@@ -3,6 +3,7 @@
 namespace QSD\Platform\Modules\StudioHost;
 
 use QSD\Platform\Modules\StudioHost\Http\StudioMediaController;
+use QSD\Platform\Modules\StudioHost\Website\WebsiteVersion;
 
 /**
  * StudioStorageDiagnostic — the storage half of the staging diagnostic: what
@@ -26,10 +27,11 @@ final class StudioStorageDiagnostic
     private const LIST_BYTES = StudioMemoryGuard::PER_BYTE * StudioRecordStore::MAX_LIVE_BYTES + StudioMemoryGuard::RESERVE;
 
     /**
-     * Upper bound of one record write: old and new row, each with two copies,
-     * each byte at most 4 after JSON then SQL escaping; plus the statement.
+     * Upper bound of one write, that of the recovery row: old and new, each with
+     * two copies of a record and a website version, each byte at most 4 after
+     * JSON then SQL escaping; plus the statement.
      */
-    private const WRITE_BYTES = 16 * StudioRecordStore::MAX_RECORD_BYTES + 4096;
+    private const WRITE_BYTES = 8 * (2 * StudioRecordStore::MAX_RECORD_BYTES + WebsiteVersion::MAX_BYTES) + 4096;
 
     /** @param int $baseline memory in use once WordPress had loaded */
     public static function report(int $baseline): array

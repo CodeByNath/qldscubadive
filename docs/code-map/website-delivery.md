@@ -1,0 +1,37 @@
+# Website Delivery
+
+How a template published in the Studio reaches a visitor, on one staging test page. WEX decides the look and sends a finished *website version* with a Publish; QSD checks it, stores it with its record, and writes it out as HTML and CSS. Contract: WEX ADR 0051.
+
+Backend root: `wp-content/plugins/qsd-platform/src/Modules/StudioHost/Website/`
+
+## Ownership
+
+- `WebsiteVersion.php` — the closed check of `wex-website-part@1` and `wex-website-foundation@1`: tags, attributes, value shapes, limits, and the digest of the exact record text it was made from. It never lists WEX's marks or value names.
+- `WebsiteWriter.php` — writes a checked version, byte for byte as WEX does. Only for what `WebsiteVersion` has just accepted.
+- `WebsiteRelease.php` — which WEX release the website draws with. When the Studio opens on a verified release that has a `website.json`, its CSS and fonts are copied and each digest is checked before the website changes to it. Any failure keeps the copy in use. It never goes back to a release it has left.
+- `WebsiteFiles.php` — `uploads/qsd-website/`: release copies, and CSS named by its digest. Nothing is changed or removed, so addresses are cached for good.
+- `WebsitePage.php` — `/website-test/` with its `header` slot, plus `/qsd-website/css/…` and `/qsd-website/release/…`. Its own document and security headers, no scripts, nothing inline. Staging only.
+- `WebsiteCache.php` — clears the page after a Publish or removal; a failure is logged and tried again.
+- `WebsiteDiagnostic.php` — the `website` part of the staging diagnostic.
+- `Http/StudioWebsiteController.php` (one level up) — what is published, and the slot's switch: `PUT studio/website/header` with `{"on": true}`.
+- `StudioRecordStore::put()` / `published()` — record and version in one transaction, see [Studio Host](studio-host.md).
+
+## Flow
+
+1. The adapter's `publish(record, made)` sends `{record, version}` as two texts.
+2. `StudioRecordController` checks both; the store keeps both or neither. A Publish without a version is refused with 409 where the slot has one.
+3. The page reads the published pair, checks it again, writes it, and links the release's styles, the Foundation's CSS and the part's CSS.
+
+When anything is missing or wrong, the slot shows what it had before and the reason goes to the PHP error log.
+
+## Not on yet
+
+The adapters do not offer `website()`, so the Studio sends no version. Add it only after the Owner has released the Studio that sends them; `GET studio/website` already returns what it needs. Offer it only while the website uses the same release as the Studio.
+
+## Boundaries
+
+No record has a public address. The slot is off by default. The site's own pages and header are untouched. QSD never reads a template's choices to decide a look, and takes no HTML or CSS from a browser. Values that change by visitor or date are not built.
+
+## Tests
+
+`tests/studio-website.php`; WEX's shared cases in `app/cli/website-version-fixtures.json` (WEX's own file: replace it whole), run by `app/cli/studio-website-contract.php` in the tests and on the staging server.

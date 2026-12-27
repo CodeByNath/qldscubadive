@@ -2,7 +2,8 @@
 
 /**
  * CLI-only entry point for `StudioStagingDiagnostic::report()`, plus
- * `StudioStorageDiagnostic::report()` under `storage` — printed as
+ * `StudioStorageDiagnostic::report()` under `storage` and
+ * `WebsiteDiagnostic::report()` under `website` — printed as
  * JSON to stdout, invoked over SSH by the `deploy-staging` CI job
  * immediately after a staging deploy so Reviewer/Owner get real-server
  * activation evidence without a browser session or wp-admin access.
@@ -35,6 +36,7 @@ $baseline = memory_get_usage(true);
 
 echo json_encode(
     \QSD\Platform\Modules\StudioHost\StudioStagingDiagnostic::report()
-        + ['storage' => \QSD\Platform\Modules\StudioHost\StudioStorageDiagnostic::report($baseline)],
+        + ['storage' => \QSD\Platform\Modules\StudioHost\StudioStorageDiagnostic::report($baseline)]
+        + ['website' => \QSD\Platform\Modules\StudioHost\Website\WebsiteDiagnostic::report(require __DIR__ . '/studio-website-contract.php')],
     JSON_PRETTY_PRINT
 ), PHP_EOL;

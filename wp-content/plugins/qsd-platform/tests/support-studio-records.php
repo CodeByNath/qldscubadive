@@ -6,6 +6,11 @@ declare(strict_types=1);
 // functions the controller uses, and an in-memory options table behind $wpdb.
 // Loaded by tests, never run on its own.
 
+function home_url(string $path = ''): string { return 'https://qsd.test' . $path; }
+/** @var array<int, array> what was scheduled, with its arguments */
+$__scheduled = [];
+function wp_schedule_single_event(int $time, string $hook, array $arguments = []): bool { $GLOBALS['__scheduled'][] = [$hook, $arguments]; return true; }
+
 function wp_verify_nonce(string $nonce, string $action): int|false { return $nonce === 'good-nonce' && $action === 'wp_rest' ? 1 : false; }
 $__can = true;
 function current_user_can(string $cap): bool { global $__can; return $__can && $cap === 'manage_qsd'; }
@@ -59,8 +64,24 @@ final class StudioWpdb
     }
     public function esc_like(string $text): string { return addcslashes($text, '_%\\'); }
 
+    /** A row stored by another connection, so not part of the transaction under way. */
+    public function storedElsewhere(string $name, string $value): void
+    {
+        $this->rows[$name] = $value;
+        if ($this->snapshot !== null) {
+            $this->snapshot[$name] = $value;
+        }
+    }
+
+    /** The rows as they were when the transaction under way began. */
+    private ?array $snapshot = null;
+
     public function get_var(array $query): ?string
     {
+        if (str_starts_with($query[0], 'SELECT RELEASE_LOCK')) {
+            $this->locked = false;
+            return '1';
+        }
         if (str_starts_with($query[0], 'SELECT GET_LOCK')) {
             if ($this->locked) {
                 return '0';
@@ -91,6 +112,16 @@ final class StudioWpdb
         $this->last_error = $this->failReads ? 'gone away' : '';
         if ($this->failReads) {
             return [];
+        }
+        if (str_contains($query[0], 'option_name IN (')) {
+            $found = array_intersect_key($this->rows, array_flip($query[1]));
+            return array_map(static fn(string $name, string $value): object => (object) ['option_name' => $name, 'option_value' => $value], array_keys($found), $found);
+        }
+        if (count($query[1]) === 1) {
+            $prefix = stripcslashes(substr($query[1][0], 0, -1));
+            $names = array_filter(array_keys($this->rows), static fn(string $name): bool => str_starts_with($name, $prefix));
+            sort($names);
+            return array_map(static fn(string $name): object => (object) ['option_name' => $name], $names);
         }
         // The read of rows already measured: pairs of a name and the most bytes it may have.
         if (str_contains($query[0], 'OCTET_LENGTH(option_value) <=')) {
@@ -127,13 +158,21 @@ final class StudioWpdb
         return (object) ['records' => (string) count($rows), 'bytes' => (string) array_sum(array_map('strlen', $rows))];
     }
 
-    public function query(array $query): int|false
+    public function query(array|string $query): int|bool
     {
-        [$sql, $args] = $query;
-        if (str_starts_with($sql, 'SELECT RELEASE_LOCK')) {
-            $this->locked = false;
-            return 1;
+        if ($query === 'START TRANSACTION') {
+            $this->snapshot = $this->rows;
+            return true;
         }
+        if ($query === 'COMMIT' || $query === 'ROLLBACK') {
+            if ($this->snapshot !== null && ($query === 'ROLLBACK' || $this->failOn === 'COMMIT')) {
+                $this->rows = $this->snapshot;
+            }
+            $this->snapshot = null;
+            [$failed, $this->failOn] = [$this->failOn === $query, $this->failOn === $query ? '' : $this->failOn];
+            return !$failed;
+        }
+        [$sql, $args] = $query;
         if ($this->failWrites || ($this->failOn !== '' && str_starts_with($sql, $this->failOn))) {
             $this->failOn = '';
             return false;

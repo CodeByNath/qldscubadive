@@ -122,7 +122,7 @@ $run = static function (array $set = [], ?array $upload = null) use ($root): arr
 echo "1) a healthy server\n";
 $report = $run();
 check($report['database'] === [
-    'packetBytes' => 16 * $MiB, 'largestWriteBytes' => 4 * $MiB + 4096, 'largestWriteFits' => true, 'columnHoldsLargestRow' => true,
+    'packetBytes' => 16 * $MiB, 'largestWriteBytes' => 12 * $MiB + 4096, 'largestWriteFits' => true, 'columnHoldsLargestRow' => true,
     'templateBytesRemaining' => 4 * $MiB - 1000, 'templatesRemaining' => 197, 'diskQuota' => 'unknown',
 ], 'database figures', $report['database']);
 check($report['lock'] === ['acquired' => true, 'heldByThisConnection' => true, 'released' => true, 'excludesOtherSessions' => 'unknown'], 'lock taken, held and released', $report['lock']);
@@ -175,17 +175,20 @@ echo "\n6) the command-line entry point\n";
 $plugin = $root . '/wp-content/plugins/qsd-platform/app/cli';
 mkdir($plugin, 0777, true);
 copy(__DIR__ . '/../app/cli/studio-staging-diagnostic.php', $plugin . '/studio-staging-diagnostic.php');
+file_put_contents($plugin . '/studio-website-contract.php', "<?php return ['cases' => 1, 'failed' => []];");
 $stub = <<<'PHP'
 <?php
 namespace QSD\Platform\Modules\StudioHost;
 final class StudioStagingDiagnostic { public static function report(): array { return ['releaseId' => 'release', 'gateActive' => true]; } }
 final class StudioStorageDiagnostic { public static function report(int $baseline): array { return ['baseline' => $baseline > 0]; } }
+namespace QSD\Platform\Modules\StudioHost\Website;
+final class WebsiteDiagnostic { public static function report(array $contract): array { return $contract; } }
 PHP;
 file_put_contents($root . '/wp-load.php', $stub);
 $output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($plugin . '/studio-staging-diagnostic.php'));
-check(json_decode($output, true) === ['releaseId' => 'release', 'gateActive' => true, 'storage' => ['baseline' => true]], 'keeps the release fields and adds storage', $output);
+check(json_decode($output, true) === ['releaseId' => 'release', 'gateActive' => true, 'storage' => ['baseline' => true], 'website' => ['cases' => 1, 'failed' => []]], 'keeps the release fields and adds storage and website', $output);
 
-foreach ([$plugin . '/studio-staging-diagnostic.php', $root . '/wp-load.php'] as $file) {
+foreach ([$plugin . '/studio-staging-diagnostic.php', $plugin . '/studio-website-contract.php', $root . '/wp-load.php'] as $file) {
     unlink($file);
 }
 foreach (['/wp-content/plugins/qsd-platform/app/cli', '/wp-content/plugins/qsd-platform/app', '/wp-content/plugins/qsd-platform', '/wp-content/plugins', '/wp-content', '/uploads', ''] as $dir) {
