@@ -184,7 +184,9 @@ The `/studio/` host and the staging release consumer (Phases 1–1L) are deploye
 - Checked: CI, and a local WordPress 7.2 with MariaDB. On staging, signed-out and bad-nonce requests are refused, and the Reviewer created, published, reloaded and reopened a Header in a signed-in browser. The Builder subsequently reported signed-in read-only confirmation of the Account logo and the persisted Header. Real colour writes and picture uploads remain unverified.
 - Not in this phase: showing published templates on the public website, page routing, menus, forms, live service data.
 
-### Next work — Foundation profile version 2 (QSD Builder, 27 December 2026)
+### Foundation profile version 2 (QSD Builder, 27 December 2026)
+
+**Status:** built on `wex-studio-staging-package`; not yet reviewed or on `staging`. QSD accepts versions 1 and 2 and checks only the shape of `settings`. Version 1 over a stored version 2 is refused with status 409, separately for the saved and published copies, and changes nothing. The limit stays 256 KiB a record. Once a version 2 record is stored, QSD must not go back to a release before this one: that release would answer 500 for the profile, though the stored record would stay intact. Tests: `tests/studio-foundation-profile.php`, with WEX's shared fixtures copied unchanged. The assignment follows.
 
 The Owner's direction is to establish the website-build pipeline first, then use direct WEX instructions without routine cross-repository review loops. QSD owns storage and host delivery; WEX owns design registration, controls and CSS. The one-time QSD compatibility work is next. The accepted WEX contract is pinned to `efed38b233b921d55fe2aa3bdbc3a316678b282e`:
 

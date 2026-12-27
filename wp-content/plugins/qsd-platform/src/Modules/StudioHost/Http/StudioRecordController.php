@@ -148,7 +148,7 @@ class StudioRecordController
     {
         $json = (string) $request->get_body();
         if (Validator::profile($json) === null) {
-            return $this->refuse('Those colours could not be accepted.');
+            return $this->refuse('That Foundation profile could not be accepted.');
         }
 
         return $this->guard(fn(): \WP_REST_Response => $this->receipt(
@@ -190,7 +190,7 @@ class StudioRecordController
         try {
             return $action();
         } catch (StudioStorageFailure $failure) {
-            return new \WP_REST_Response(['success' => false, 'message' => $failure->getMessage()], 500);
+            return new \WP_REST_Response(['success' => false, 'message' => $failure->getMessage()], $failure->status);
         }
     }
 }

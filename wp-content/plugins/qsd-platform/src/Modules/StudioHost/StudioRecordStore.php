@@ -16,6 +16,9 @@ namespace QSD\Platform\Modules\StudioHost;
  * concurrent writers, and is still a compare-and-swap on the prior bytes. A row
  * that does not validate, or names another template, is never overwritten.
  *
+ * A version 1 Foundation profile never replaces a version 2 one in the same copy:
+ * a Studio page opened before the change would remove its settings.
+ *
  * Limits come from measurement: validating and re-encoding the densest legal
  * template costs PHP about 11.5 bytes of memory per byte, so 4 MiB of live
  * envelopes keeps the unpaginated list near 46 MiB. `StudioMemoryGuard` refuses
@@ -65,6 +68,12 @@ final class StudioRecordStore
 
         return $this->locked(function () use ($key, $slot, $json): int {
             [$envelope, $raw] = $this->fetch($key);
+            if ($key === self::PROFILE_KEY
+                && $envelope[$slot] !== null
+                && StudioRecordValidator::isProfileStepBack($envelope[$slot], $json)
+            ) {
+                throw new StudioStorageFailure('These settings were saved by a newer Studio. Reload the page and try again.', 409);
+            }
             $next = $envelope;
             $next[$slot] = $json;
             $next['revision']++;

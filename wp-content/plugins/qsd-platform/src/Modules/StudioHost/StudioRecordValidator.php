@@ -5,8 +5,10 @@ namespace QSD\Platform\Modules\StudioHost;
 /**
  * StudioRecordValidator — strict shape checks for the two WEX-owned records QSD
  * stores: `wex-template-configuration@2` (and `@1`, read) and
- * `wex-foundation-profile@1`. WEX owns both shapes; this mirrors them so QSD
- * never confirms a record WEX would refuse to load.
+ * `wex-foundation-profile@1` and `@2` (WEX ADR 0050). WEX owns both shapes; this
+ * mirrors them so QSD never confirms a record WEX would refuse to load. Which
+ * Foundation settings exist is WEX's to check: only their shape is checked here,
+ * so WEX can add one without a change in QSD.
  *
  * It only inspects. JSON is decoded to objects (never arrays) so `{}` and `[]`
  * stay distinct, and the caller stores the original bytes, not a re-encoding.
@@ -16,11 +18,15 @@ final class StudioRecordValidator
 {
     public const TEMPLATE_SCHEMA       = 'wex-template-configuration@2';
     public const FIRST_TEMPLATE_SCHEMA = 'wex-template-configuration@1';
-    public const PROFILE_SCHEMA        = 'wex-foundation-profile@1';
+    public const PROFILE_SCHEMA        = 'wex-foundation-profile@2';
+    public const FIRST_PROFILE_SCHEMA  = 'wex-foundation-profile@1';
     public const MAX_BYTES             = StudioRecordStore::MAX_RECORD_BYTES;
 
     private const CODE       = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D';
     private const CHOSEN     = '/^[a-z0-9][a-z0-9-]*$/D';
+    private const SETTING    = '/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/D';
+    private const SCOPES     = ['all', 'desktop', 'tablet', 'mobile'];
+    private const MAX_LEVEL  = 64;
     private const ELEMENT_ID = '/^el-[a-z2-7]{16}$/D';
     private const LINK       = '~^(?:https?://[^\s\\\\/?#]+[^\s\\\\]*|mailto:[^\s\\\\@]+@[^\s\\\\@]+|tel:\+?[0-9().-]+|/(?!/)[^\s\\\\]*|#[^\s\\\\]+)$~iuD';
     private const COLOUR     = '/^#[0-9a-f]{6}$/D';
@@ -80,10 +86,15 @@ final class StudioRecordValidator
     public static function profile(string $json): ?\stdClass
     {
         $record = self::decode($json);
-        if ($record === null
-            || !self::hasKeys($record, ['schema', 'colours'], ['custom'])
-            || $record->schema !== self::PROFILE_SCHEMA
+        if ($record === null) {
+            return null;
+        }
+        $schema = $record->schema ?? null;
+        $first  = $schema === self::FIRST_PROFILE_SCHEMA;
+        if ((!$first && $schema !== self::PROFILE_SCHEMA)
+            || !self::hasKeys($record, ['schema', 'colours'], $first ? ['custom'] : ['custom', 'settings'])
             || !$record->colours instanceof \stdClass
+            || (property_exists($record, 'settings') && !self::isSettings($record->settings))
         ) {
             return null;
         }
@@ -116,7 +127,51 @@ final class StudioRecordValidator
         return $record;
     }
 
+    /** True when `$incoming` would replace a version 2 profile with an older one, losing its settings. */
+    public static function isProfileStepBack(string $stored, string $incoming): bool
+    {
+        return self::profile($stored)?->schema === self::PROFILE_SCHEMA
+            && self::profile($incoming)?->schema !== self::PROFILE_SCHEMA;
+    }
+
     private const CHOSEN_SWATCH = '/^[a-z0-9-]+$/D';
+
+    /** Target, then scope, then property, then the chosen code. No level is ever empty. */
+    private static function isSettings(mixed $settings): bool
+    {
+        if (!self::isLevel($settings)) {
+            return false;
+        }
+        foreach ((array) $settings as $target => $scopes) {
+            if (!self::isSettingKey((string) $target) || !self::isLevel($scopes)) {
+                return false;
+            }
+            foreach ((array) $scopes as $scope => $choices) {
+                if (!in_array((string) $scope, self::SCOPES, true) || !self::isLevel($choices)) {
+                    return false;
+                }
+                foreach ((array) $choices as $property => $code) {
+                    if (!self::isSettingKey((string) $property) || !self::matches(self::CHOSEN, $code) || strlen($code) > 120) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static function isLevel(mixed $value): bool
+    {
+        $count = $value instanceof \stdClass ? count((array) $value) : 0;
+
+        return $count >= 1 && $count <= self::MAX_LEVEL;
+    }
+
+    private static function isSettingKey(string $key): bool
+    {
+        return strlen($key) <= 120 && self::matches(self::SETTING, $key);
+    }
 
     private static function decode(string $json): ?\stdClass
     {
@@ -163,7 +218,7 @@ final class StudioRecordValidator
             return false;
         }
         foreach ((array) $element->settings as $scope => $choices) {
-            if (!in_array((string) $scope, ['all', 'desktop', 'tablet', 'mobile'], true) || !$choices instanceof \stdClass) {
+            if (!in_array((string) $scope, self::SCOPES, true) || !$choices instanceof \stdClass) {
                 return false;
             }
             foreach ((array) $choices as $property => $code) {
