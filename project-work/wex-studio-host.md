@@ -1,8 +1,8 @@
 # QSD Studio — website persistence integration
 
-Status: BUILDER ACTION REQUIRED
+Status: AWAITING REVIEWER REVIEW
 Phase: 3 — Foundation profile v2 compatibility (one bounded QSD package)
-Actor: BUILDER:CODER — Claude Code in QSD
+Actor: REVIEWER
 Owner direction: 27 December 2026 — prepare continuous website construction; read the updated QSD handover and carry on. No routine intermediate review round-trips.
 
 ## Accepted baseline and continuity
@@ -28,4 +28,22 @@ Run all shared cases, both slots, downgrade refusal/no mutation, serialized/conc
 
 WEX reports Foundation editors/CSS kit built at `7cad8bf417e082cb06279ecb2a3e24ccc46decdc`, not released. QSD must report staging compatibility before WEX releases a v2 writer; follow ADR 0050's compatible rollback-release sequence. Actual staging deployment and runtime evidence must be separately reported. Public rendering and real Header proof are later, separately scoped work. No new WEX task assigned from QSD.
 
-Next action: Claude Code (QSD) implements the package above and submits the exact candidate for staging promotion.
+## Builder handoff — 27 December 2026
+
+Candidate: `66a7fb01d1ba5da8b569e1bafb4786555f4537ca` on `wex-studio-staging-package` (remote verified), one commit over `14a7afa`. Pushed only: not on `staging`, and CI has not run on it (CI runs on `main` and `staging`).
+
+- **Change:** existing validator, store and controller only. Versions 1 and 2 accepted; `settings` checked by shape, with no WEX names listed. No new route, table or identity.
+- **Refused step back:** HTTP **409**, per copy, inside the site lock, before recovery or record is touched. Bad or oversize body: 400. Lock busy, damaged row or failed write: 500.
+- **Byte limit:** 262,144 bytes a record, unchanged. Exactly that is stored; one byte more is refused.
+- **Shared fixtures:** copied unchanged from WEX `efed38b` (SHA-256 `13b6dc15291b8cb14e11ae6fbc4217398db95eb504852a8594dd1eb488b4816a`). All 27 records and 6 writes pass in both slots; accepted ones are stored byte for byte.
+- **Also tested:** version 1 save, publish and load; `{}` readback; independent copies; recovery unchanged on refusal; lock and compare-and-swap races; capability, nonce and site isolation (`tests/studio-foundation-profile.php`, 109 checks).
+- **Real database:** the real controller and store on a temporary local MariaDB 11.8.9, now removed. In three rounds, four processes made 600 version 1 saves against one version 2 save. Version 2 survived exactly each time, later version 1 saves all got 409, and revisions matched accepted writes.
+- **Validation:** `npm test` and `npm run docs:check` pass locally.
+
+**Limitations**
+- No WordPress HTTP or browser run of this candidate, and no staging write. ADR "Done when" items 2 and 3 are proven with isolated data, not the real stored profile.
+- The published-copy race was not run on MariaDB; it uses the same code path.
+- Once a version 2 record is stored, QSD must not go back before this commit: older code answers 500 for that profile, though the row stays intact.
+- The in-memory test database moved to `tests/support-studio-records.php`, shared by both record tests.
+
+Next action: Reviewer reviews this exact candidate for staging promotion.
