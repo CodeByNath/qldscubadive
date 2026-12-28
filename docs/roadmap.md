@@ -12,7 +12,7 @@ Current state, open work, and the decisions behind them. Update this file as wor
 
 ## Decisions (do not undo without the owner)
 
-- **WordPress is runtime and storage only.** No platform UI outside `/station/`; the public website is a separate front end that reads the API.
+- **WordPress is runtime and storage only.** The QSD Admin Station remains at `/station/`; the separately hosted WEX Studio is at `/studio/`; the public website is a separate front end that reads the API.
 - **Entities are private to WordPress** (`public: false`, no `/wp/v2`, archives, search or sitemaps). Public reads will go through `qsd/v1` routes that return `active` records and settled content only — never drafts.
 - **Platform IDs are the public key.** Prefixes are permanent once records exist; new Stations add their own `QSD…` prefix.
 - **npm stays on developer machines and CI.** The server receives built files only; `dist/` is not committed.
@@ -171,7 +171,7 @@ Only after Security Phase 2 is accepted:
 - keep provider credentials in Security; Tools request controlled broker authority and never own/read long-lived credentials;
 - continue Service Meta / Service Elements / Service Options only after the existing Element-definition identity gate is resolved.
 
-## Studio host (Phase 1, pushed for review — not deployed)
+## Studio host (historical Phase 1 snapshot; superseded by current staging status below)
 
 Separate `/studio/` host route for the independently built WEX Admin Dashboard, coexisting with `/station/` without changing it. Backend-only; no WEX bundle, UI, or business data is part of this phase.
 
@@ -179,6 +179,16 @@ Separate `/studio/` host route for the independently built WEX Admin Dashboard, 
 - `src/Modules/StudioHost/StudioAssetGateway.php` — enqueues a WEX-supplied `studio-assets/manifest.json` bundle only on `/studio/` for an authorized caller; the host works standalone with nothing enqueued until WEX supplies one.
 - `src/Modules/StudioHost/StudioStorage.php` + `Http/StudioStorageController.php` — the host-private writable identity-space root, requiring an administrator-confirmed `QSD_STUDIO_PRIVATE_ROOT` constant rather than any inferred path position; initialized only by an explicit `POST /qsd/v1/studio/storage/init` action, never automatically; one bounded identity-blob read/write resource, not a generic business-data API.
 - Not done: no WEX bundle exists yet; not deployed to `staging`/staging2; no browser/runtime verification; live WEX-side integration is a later, separately released phase.
+
+## Website construction — Owner-approved final direction (28 December 2026)
+
+Authority: [QSD integration boundary](architecture/platform-architecture-standards-v1.md#9-wex-integration-boundary-owner-approved-28-december-2026); [WEX ADR 0052](https://github.com/CodeByNath/WEXdesigns/blob/main/docs/decisions/0052-wex-template-kits.md). QSD is the first adopter of WEX; QSD remains the business-domain authority. The core sequence is Header → Footer → Sections → 404 → Search/Archives → Single template → managed WordPress Pages → complete scuba kit → second business and kit library. Individual templates arrive as drafts first. Footer is independent of QSD Header work; plan the typed data contract during steps 2–4. Existing Services, forms, storage, IDs and lifecycle are locked.
+
+**Verified Git state at audit:** main before this documentation change `c0fd5032` includes the earlier Studio host integration; staging/topic `99b1eafcbc81b8ac4bce9aa80c70b57a5e9b4ade` implements separate saved/published records, version validation and one fixed Header on `/website-test/`; [CI/deploy 52078488541](https://github.com/CodeByNath/qldscubadive/actions/runs/52078488541) succeeded. Not integrated to main; not production. WEX released the new Header in pointer 525, source release publication `2c34f75a65bcffcd5b268443a19bb5bc16b638ed`; remote WEX brief was verified. WEX reports earlier simple Header proof at pointer 520; the new menu-bearing Header, Foundation mutations, rollback and full parity are not independently re-proven in this audit. Whole Foundation sending is reported local to WEX and awaits authorised release.
+
+**Next QSD package:** use the existing staging topic, read [WEX's pinned conditions/menus brief](https://github.com/CodeByNath/WEXdesigns/blob/181a3d7a8f1be1158f26c7f325f4e2fcb4b3ef2f/docs/integration/qsd-brief-conditions-and-menus.md) and its pinned contracts/fixtures. Implement Display Conditions first, then menu artifact validation and capability advertisement; existing Header/Footer stay on the actual site. Conditions and storage use stable authoritative references, permission/nonce checks, existing transaction and cache boundaries, deterministic matching; menu rendering must preserve the checked artifact and CSS. Prove independently on staging test page with isolated test records, then request Owner's real Header publish and signed-out responsive proof; no production or cutover authorization. Run `npm test` and `npm run docs:check`; record exact SHA, CI/deploy and runtime evidence separately. Reconcile this main documentation with the more detailed staging roadmap without dropping either history before the next reviewed integration.
+
+**Later safeguards:** step 5 defines one typed record/collection binding contract and public eligibility; step 7 implements managed native Page lifecycle under QSD, not a second generic lifecycle or Service rewrite. Before selling, generic runtime must be separable, stale editor updates rejected by revisions, compatibility/rollback protected, installation IDs and commercial/privacy decisions agreed. Do not build later steps or change the sequence without Owner approval.
 
 ## Later — scuba domain
 
