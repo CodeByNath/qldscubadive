@@ -39,6 +39,10 @@ The existing fixed `header` test slot and `website()` adapters were deployed at 
 
 **Theme or plugin CSS and HTML filters on the test page:** none; it is its own document. The browser's 8 px body margin shows around it. Firefox reports its own favicon request as blocked.
 
-**For WEX:** the order of direct and `-child` sorts without a chosen item is not stated (QSD: equal, last saved wins); `website.json` does not say whether a release draws menus.
+**Question for WEX (open; the Owner passes it on):** contract section 3, step 3, rank 2 puts "a direct one before `-child` and `-any-child`" for a chosen item. Rank 3 is "the same without an `item`". (a) Does that order hold in rank 3 too? Example: template A includes `post-in-category` and B includes `post-in-category-child`, neither with an item, and a post is in both sorts. (b) Are `-child` and `-any-child` equal in rank 2? ADR 0053, rule 8, names no such order. QSD now: (a) equal, last saved wins; (b) equal, last saved wins. QSD suggests confirming both, and changes nothing until WEX answers. Also: `website.json` does not say whether a release draws menus.
+
+**Service adapter audit (28 December): ownership preserved.** Local WordPress and database: 17 queries, all reads; posts, terms, metadata and options identical before and after. Bin records not offered; only an active Service is a page; WordPress numbers and category IDs refused as Service ids; signed out 401. No Service, Category, Platform Identifier or Admin frontend file differs from `main`. For the Reviewer: the Service domain has no reader for other modules, so `ServiceContent` reads the stored status and Platform ID with the domain's own keys and rule.
+
+**Project History:** Owner approved; `docs/project-history/001-studio-display-conditions-and-menus.md` at topic commit `fe8eac395c5a0f3f7413eef04a64821dd0434c5d`. Documents only, `docs:check` passed; not deployed, so staging stays at the candidate. Final runtime acceptance is pending.
 
 **Next:** Owner publishes the Header; Reviewer audits. No later roadmap step was started.
