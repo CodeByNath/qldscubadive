@@ -262,6 +262,7 @@ foreach (['fixture-release-1' => true, 'fixture-release-2' => false] as $inUse =
     $__inlineScripts = [];
     (new StudioAssetGateway(static fn(): ?string => null, make_fixture_lock()['lock']))->enqueue();
     $configJson = extract_inline_json($__inlineScripts['qsd-studio-config'], 'window.QSDStudioConfig = ');
+    check_studio_asset($configJson['menus'] === false, 'and menus are not offered without a pointer that has them');
     check_studio_asset($configJson['website'] === $offered, ($offered ? 'offered' : 'not offered') . " while the website uses {$inUse}", $configJson);
     rmdir("{$__uploads}/qsd-website/releases/{$inUse}");
 }

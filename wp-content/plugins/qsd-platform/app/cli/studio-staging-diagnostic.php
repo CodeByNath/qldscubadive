@@ -37,6 +37,9 @@ $baseline = memory_get_usage(true);
 echo json_encode(
     \QSD\Platform\Modules\StudioHost\StudioStagingDiagnostic::report()
         + ['storage' => \QSD\Platform\Modules\StudioHost\StudioStorageDiagnostic::report($baseline)]
-        + ['website' => \QSD\Platform\Modules\StudioHost\Website\WebsiteDiagnostic::report(require __DIR__ . '/studio-website-contract.php')],
+        + ['website' => \QSD\Platform\Modules\StudioHost\Website\WebsiteDiagnostic::report(
+            require __DIR__ . '/studio-website-contract.php',
+            require __DIR__ . '/website-conditions-contract.php'
+        )],
     JSON_PRETTY_PRINT
 ), PHP_EOL;

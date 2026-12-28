@@ -15,6 +15,9 @@ function wp_verify_nonce(string $nonce, string $action): int|false { return $non
 $__can = true;
 function current_user_can(string $cap): bool { global $__can; return $__can && $cap === 'manage_qsd'; }
 
+$__user = 0;
+function get_current_user_id(): int { return $GLOBALS['__user']; }
+
 function wp_convert_hr_to_bytes(string $value): int
 {
     return (int) $value * match (strtolower(substr($value, -1))) { 'g' => 1 << 30, 'm' => 1 << 20, 'k' => 1 << 10, default => 1 };
@@ -33,7 +36,7 @@ class WP_REST_Request
     public function get_header(string $name): ?string { return $this->headers[$name] ?? null; }
 }
 
-final class StudioWpdb
+class StudioWpdb
 {
     public string $options = 'wp_options';
     public string $last_error = '';
@@ -90,6 +93,9 @@ final class StudioWpdb
             return '1';
         }
         $this->last_error = $this->failReads ? 'gone away' : '';
+        if (!$this->failReads && str_contains($query[0], 'SUM(OCTET_LENGTH(option_value))')) {
+            return (string) array_sum(array_map('strlen', $this->live($query[1][0], '%' . "\0")));
+        }
         return $this->failReads ? null : ($this->rows[$query[1][0]] ?? null);
     }
 
@@ -121,7 +127,14 @@ final class StudioWpdb
             $prefix = stripcslashes(substr($query[1][0], 0, -1));
             $names = array_filter(array_keys($this->rows), static fn(string $name): bool => str_starts_with($name, $prefix));
             sort($names);
-            return array_map(static fn(string $name): object => (object) ['option_name' => $name], $names);
+            return array_map(fn(string $name): object => (object) ['option_name' => $name, 'option_value' => $this->rows[$name]], $names);
+        }
+        if (str_contains($query[0], 'AS is_published')) {
+            [$unpublished, $like, $notLike] = $query[1];
+            $rows = $this->live($like, $notLike);
+            return array_map(static fn(string $name, string $value): object => (object) [
+                'option_name' => $name, 'is_published' => str_ends_with($value, stripcslashes(substr($unpublished, 1))) ? '0' : '1',
+            ], array_keys($rows), $rows);
         }
         // The read of rows already measured: pairs of a name and the most bytes it may have.
         if (str_contains($query[0], 'OCTET_LENGTH(option_value) <=')) {

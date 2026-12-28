@@ -34,6 +34,12 @@ use QSD\Platform\Modules\StudioHost\Website\WebsiteVersion;
  * envelopes keeps the unpaginated list near 46 MiB. `StudioMemoryGuard` refuses
  * a list that the request serving it has no room for.
  *
+ * Beside a template stand two small rows, written and deleted in the same
+ * transactions: `qsd_studio_about:`, when it was last saved or published and by
+ * which user, and `qsd_studio_conditions:`, where on the website it is shown (WEX
+ * ADR 0053) with the time that was saved. The template's own row keeps its shape,
+ * so an earlier QSD can still read it.
+ *
  * Removal keeps a small tombstone so revisions only rise; an id that never
  * existed leaves nothing behind.
  *
@@ -41,6 +47,9 @@ use QSD\Platform\Modules\StudioHost\Website\WebsiteVersion;
  * the copy last replaced, a published one with its website version. It is part
  * of the same transaction. No route reads it; an administrator restores it from
  * the database. Removal deletes it.
+ *
+ * Index: SECTION: records, SECTION: overview and conditions, SECTION: the list,
+ * SECTION: rows and the transaction.
  */
 final class StudioRecordStore
 {
@@ -48,16 +57,23 @@ final class StudioRecordStore
     public const PROFILE_KEY     = 'qsd_studio_foundation_profile';
     public const PREVIOUS_PREFIX = 'qsd_studio_prev:';
     public const WEBSITE_PREFIX  = 'qsd_studio_website:';
+    public const ABOUT_PREFIX    = 'qsd_studio_about:';
+    public const PLACES_PREFIX   = 'qsd_studio_conditions:';
 
     public const MAX_RECORD_BYTES = 262_144;
     public const MAX_LIVE_BYTES   = 4_194_304;
     public const MAX_TEMPLATES    = 200;
+    /** Of all conditions together; they are read whole to choose what a page shows. */
+    public const MAX_PLACES_BYTES = 2_097_152;
 
     private const BATCH        = 20;
     private const LOCK_SECONDS = 5;
 
     /** How a tombstone envelope reads. Payload quotes are escaped, so no payload can look like this. */
     private const TOMBSTONE = '"saved":null,"published":null}';
+
+    /** How the envelope of a template that is not published ends; for the same reason no payload can. */
+    private const UNPUBLISHED = '"published":null}';
 
     /** True only on the connection that took the site lock, so not after a silent reconnection. */
     private const STILL_LOCKED = 'IS_USED_LOCK(%s) = CONNECTION_ID()';
@@ -66,6 +82,8 @@ final class StudioRecordStore
     private ?string $lock = null;
 
     public function __construct(private StudioMemoryGuard $memory = new StudioMemoryGuard()) {}
+
+    // SECTION: records
 
     /** @return array{saved: ?string, published: ?string} */
     public function read(string $key): array
@@ -120,15 +138,16 @@ final class StudioRecordStore
      * Replace the saved or published copy. A published one is stored together
      * with its website version, or refused without one where the slot has one.
      *
+     * @param int $by the user who does it; 0 when not known
      * @return int the new revision
      */
-    public function put(string $key, string $slot, string $json, ?string $version = null): int
+    public function put(string $key, string $slot, string $json, ?string $version = null, int $by = 0): int
     {
         if (strlen($json) > self::MAX_RECORD_BYTES) {
             throw new StudioStorageFailure('That record is too large to store.');
         }
 
-        return $this->locked(function () use ($key, $slot, $json, $version): int {
+        return $this->locked(function () use ($key, $slot, $json, $version, $by): int {
             [$envelope, $raw] = $this->fetch($key);
             if ($key === self::PROFILE_KEY
                 && $envelope[$slot] !== null
@@ -162,12 +181,16 @@ final class StudioRecordStore
                 $this->keepPrevious($key, $copies);
             }
             $this->swap($key, $raw, $encoded);
+            if (str_starts_with($key, self::TEMPLATE_PREFIX)) {
+                $about = self::ABOUT_PREFIX . $key;
+                $this->swap($about, $this->value($about), $this->encode(['updated' => gmdate(DATE_ATOM), 'by' => $by]));
+            }
 
             return $next['revision'];
         });
     }
 
-    /** Delete both copies of one record and its website version. @return int the record's revision */
+    /** Delete both copies of one record and everything kept beside it. @return int the record's revision */
     public function remove(string $key): int
     {
         return $this->locked(function () use ($key): int {
@@ -179,10 +202,142 @@ final class StudioRecordStore
             }
             $this->drop(self::WEBSITE_PREFIX . $key);
             $this->drop(self::PREVIOUS_PREFIX . $key);
+            $this->drop(self::PLACES_PREFIX . $key);
+            $this->drop(self::ABOUT_PREFIX . $key);
 
             return $revision;
         });
     }
+
+    // SECTION: overview and conditions
+
+    /**
+     * What is known of each stored template besides its record. No record is
+     * read: the end of a row says whether it is published.
+     *
+     * @return list<array{id: string, published: bool, updated: ?string, by: int}> `updated` is null for one last written before QSD kept it
+     */
+    public function overview(): array
+    {
+        global $wpdb;
+        $about = [];
+        foreach ($this->startingWith(self::ABOUT_PREFIX) as $name => $raw) {
+            $about[$name] = json_decode($raw, true);
+        }
+        $overview = [];
+        foreach ($this->rows(
+            "SELECT option_name, option_value NOT LIKE %s AS is_published FROM {$wpdb->options}
+              WHERE option_name LIKE %s AND option_value NOT LIKE %s ORDER BY option_name",
+            '%' . $wpdb->esc_like(self::UNPUBLISHED),
+            $wpdb->esc_like(self::TEMPLATE_PREFIX) . '%',
+            '%' . $wpdb->esc_like(self::TOMBSTONE)
+        ) as $row) {
+            $id         = substr((string) $row->option_name, strlen(self::TEMPLATE_PREFIX));
+            $known      = $about[$row->option_name] ?? null;
+            $overview[] = [
+                'id'        => $id,
+                'published' => (int) $row->is_published === 1,
+                'updated'   => is_string($known['updated'] ?? null) ? $known['updated'] : null,
+                'by'        => is_int($known['by'] ?? null) ? $known['by'] : 0,
+            ];
+        }
+
+        return $overview;
+    }
+
+    /**
+     * Store where a Header or a Footer is shown, in place of what was there.
+     *
+     * @param \stdClass $record accepted by `StudioConditionsValidator`
+     * @return int the new revision of these conditions
+     */
+    public function putConditions(\stdClass $record): int
+    {
+        return $this->locked(function () use ($record): int {
+            global $wpdb;
+            $key        = self::TEMPLATE_PREFIX . $record->template;
+            [$envelope] = $this->fetch($key);
+            $template   = json_decode($envelope['saved'] ?? $envelope['published'] ?? 'null');
+            if ($template === null) {
+                throw new StudioStorageFailure('That template is not stored, so where it is shown cannot be either.', 409);
+            }
+            if (!in_array($template->kind, StudioConditionsValidator::KINDS, true)) {
+                throw new StudioStorageFailure('Only a Header or a Footer has Display Conditions.', 409);
+            }
+            $name = self::PLACES_PREFIX . $key;
+            $raw  = $this->value($name);
+            $held = $raw === null ? null : (self::conditionsIn($name, $raw) ?? throw $this->damaged());
+            $next = $this->encode(['revision' => ($held['revision'] ?? 0) + 1, 'saved' => self::now(), 'record' => $record]);
+
+            $all = $wpdb->get_var($wpdb->prepare(
+                "SELECT COALESCE(SUM(OCTET_LENGTH(option_value)), 0) FROM {$wpdb->options} WHERE option_name LIKE %s",
+                $wpdb->esc_like(self::PLACES_PREFIX) . '%'
+            ));
+            if ($wpdb->last_error !== '' || $all === null) {
+                throw new StudioStorageFailure('The storage limit could not be checked.');
+            }
+            if (strlen($next) > strlen((string) $raw) && (int) $all - strlen((string) $raw) + strlen($next) > self::MAX_PLACES_BYTES) {
+                throw new StudioStorageFailure('Storage for Display Conditions is full. Remove some first.');
+            }
+            $this->swap($name, $raw, $next);
+
+            return ($held['revision'] ?? 0) + 1;
+        });
+    }
+
+    /**
+     * Where each template is shown, by template id. A damaged row is null: its
+     * template has conditions, but none that can be applied.
+     *
+     * @return array<string, array{revision: int, saved: string, record: \stdClass}|null>
+     */
+    public function conditions(): array
+    {
+        $conditions = [];
+        foreach ($this->startingWith(self::PLACES_PREFIX) as $key => $raw) {
+            $conditions[substr($key, strlen(self::TEMPLATE_PREFIX))] = self::conditionsIn(self::PLACES_PREFIX . $key, $raw);
+        }
+
+        return $conditions;
+    }
+
+    /** @return array{revision: int, saved: string, record: \stdClass}|null */
+    private static function conditionsIn(string $name, string $raw): ?array
+    {
+        $row = json_decode($raw);
+        if (!StudioRecordValidator::hasKeys($row, ['revision', 'saved', 'record'])
+            || !is_int($row->revision) || !is_string($row->saved)
+            || !StudioConditionsValidator::isRecord($row->record)
+            || self::PLACES_PREFIX . self::TEMPLATE_PREFIX . $row->record->template !== $name
+        ) {
+            return null;
+        }
+
+        return ['revision' => $row->revision, 'saved' => $row->saved, 'record' => $row->record];
+    }
+
+    /** This moment, so that later is also greater as a text. */
+    private static function now(): string
+    {
+        return (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.u\Z');
+    }
+
+    /** @return array<string, string> the rows with this prefix, by the rest of their name */
+    private function startingWith(string $prefix): array
+    {
+        global $wpdb;
+        $found = [];
+        foreach ($this->rows(
+            "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_name",
+            $wpdb->esc_like($prefix) . '%'
+        ) as $row) {
+            $found[substr((string) $row->option_name, strlen($prefix))] = (string) $row->option_value;
+        }
+
+        return $found;
+    }
+
+    // SECTION: the list
 
     /**
      * Every live template's saved copy (published when never saved), read in
@@ -253,6 +408,8 @@ final class StudioRecordStore
             $this->memory->assertRoom(0, $bytes);
         }
     }
+
+    // SECTION: rows and the transaction
 
     /** @return object[] */
     private function rows(string $sql, mixed ...$values): array

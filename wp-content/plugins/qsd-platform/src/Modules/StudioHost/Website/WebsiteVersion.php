@@ -26,7 +26,7 @@ final class WebsiteVersion
     private const MAX_DEPTH = 64;
     private const MAX_INKS  = 1000;
 
-    private const TAGS       = ['div', 'header', 'footer', 'main', 'article', 'section', 'aside', 'nav', 'a', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'img', 'svg'];
+    private const TAGS       = ['div', 'header', 'footer', 'main', 'article', 'section', 'aside', 'nav', 'a', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'button', 'details', 'summary', 'img', 'svg'];
     private const SHAPES     = ['path', 'circle', 'rect'];
     private const DRAWING    = [
         'viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'fill-rule', 'clip-rule',
@@ -36,6 +36,7 @@ final class WebsiteVersion
     private const MARK       = '/^data-wex-[a-z][a-z0-9-]*\z/';
     private const CODE       = '/^[a-z0-9][a-z0-9-]*\z/';
     private const ELEMENT_ID = '/^el-[a-z2-7]{16}\z/';
+    private const PANEL_ID   = '/^wex-el-[a-z2-7]{16}\z/';
     private const PART_NAME  = '/^--wex-template-[a-z][a-z-]*\z/';
     private const PART_VALUE = '/^(?:[1-9][0-9]{0,3}(?:px|%|deg)|var\(--wex-business-added-[a-z0-9-]+\))\z/';
     private const BASE_NAME  = '/^--wex-business-(?:colour|added|foundation)-[a-z0-9-]+\z/';
@@ -44,6 +45,10 @@ final class WebsiteVersion
     private int $nodes = 0;
     /** @var array<string, true> every data-wex-id in the tree */
     private array $ids = [];
+    /** @var array<string, int> how many panels of a menu have this id */
+    private array $panels = [];
+    /** @var array<string, int> how many buttons open the panel with this id */
+    private array $openers = [];
 
     private function __construct() {}
 
@@ -61,7 +66,7 @@ final class WebsiteVersion
             return null;
         }
         $check = new self();
-        if (!$check->isNode($part->root, 1, false)) {
+        if (!$check->isNode($part->root, 1, false) || !$check->hasEachPanelOnce()) {
             return null;
         }
         foreach ($part->values as $value) {
@@ -148,6 +153,15 @@ final class WebsiteVersion
         return true;
     }
 
+    /** Each panel has one button of its own, and no button opens anything else. */
+    private function hasEachPanelOnce(): bool
+    {
+        ksort($this->panels);
+        ksort($this->openers);
+
+        return $this->panels === $this->openers && array_filter($this->panels, static fn(int $count): bool => $count !== 1) === [];
+    }
+
     private static function isDrawn(\stdClass $attributes): bool
     {
         $all = (array) $attributes;
@@ -178,7 +192,10 @@ final class WebsiteVersion
             }
             $allowed = match ("{$tag} {$name}") {
                 'a href'       => Records::isLink($value),
-                'a aria-label' => is_string($value) && $value !== '' && Records::length($value) <= 500,
+                'a aria-label', 'button aria-label', 'summary aria-label' => is_string($value) && $value !== '' && Records::length($value) <= 500,
+                'button type'  => $value === 'button',
+                'button popovertarget', 'div id' => self::matches(self::PANEL_ID, $value, 23),
+                'div popover'  => $value === true,
                 'img src'      => Records::isPicture($value),
                 'img alt'      => is_string($value) && Records::length($value) <= 500,
                 default        => false,
@@ -188,7 +205,16 @@ final class WebsiteVersion
             }
         }
 
+        if ($tag === 'div' && isset($all['id'])) {
+            $this->panels[$all['id']] = ($this->panels[$all['id']] ?? 0) + 1;
+        }
+        if ($tag === 'button' && isset($all['popovertarget'])) {
+            $this->openers[$all['popovertarget']] = ($this->openers[$all['popovertarget']] ?? 0) + 1;
+        }
+
         return $marks > 0
+            && ($tag !== 'div' || isset($all['popover']) === isset($all['id']))
+            && ($tag !== 'button' || isset($all['type'], $all['popovertarget']))
             && ($tag !== 'a' || isset($all['href']))
             && ($tag !== 'img' || isset($all['src'], $all['alt']));
     }

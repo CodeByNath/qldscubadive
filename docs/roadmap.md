@@ -191,9 +191,18 @@ Contract: [WEX ADR 0051 for QSD](https://github.com/CodeByNath/WEXdesigns/blob/a
 - **Built (sections 1–5):** a Publish that carries a website version, its check and writer, QSD's own copy of a release's CSS and fonts, and `/website-test/` with a `header` slot, off by default. Staging only.
 - **Release:** WEX released the Studio that sends versions (pointer 518, source `a95bad394ea45fd39295036996e662721f711784`). QSD copied its website files; all 2 style sheets and 72 fonts served from staging match the release's manifest (27 December 2026).
 - **Connected:** both adapters offer `website()` while the website and the Studio use the same release.
-- **The Header's identity:** the slot shows template `header`, which the Studio's own Header editor saves. `header-el-244ag2iciu4ufga7` ("QSD Audit Header 2026-12-27") is an added header. It stays as it is and is not shown; no id is changed and the contract stands.
-- **Waiting for the Owner:** building and publishing a real Header there, and a real Foundation change.
-- **Not decided or built:** other slots, page addresses, production, and values that change by visitor or date.
+- **The Header's identity:** without Display Conditions the slot shows template `header`, which the Studio's own Header editor saves. `header-el-244ag2iciu4ufga7` ("QSD Audit Header 2026-12-27") is an added header. It stays as it is and is not shown; no id is changed and the contract stands.
+- **Not decided or built:** the site's own header and footer giving way, page addresses, production, and values that change by visitor or date.
+
+### Display Conditions and menus (Owner package, 28 December 2026)
+
+Contracts pinned at WEX `2c34f75a65bcffcd5b268443a19bb5bc16b638ed` (pointer 525). Code Map: [Display Conditions](code-map/display-conditions.md).
+
+- **Built, for staging:** conditions stored beside their template and deleted with it, the template overview, the website's places and their search (Services by Platform ID), the choice of a Header and a Footer by exactness, a `footer` slot on `/website-test/`, and a setting for the page the test page stands for.
+- **Menus:** the closed check has WEX's four menu elements and pairs each button with its panel. The Studio may publish menus while the website draws with a release from pointer 524 on.
+- **Waiting for the Owner:** publishing the new WEX Header in the staging Studio, and deciding when it takes the place of the site's own.
+- **To raise with WEX:** the contract does not say whether a direct sort goes before a `-child` one when neither has a chosen item (QSD: equal, the one saved last). `website.json` does not say whether a release draws menus, so QSD goes by the pointer's sequence; a rollback, under a higher number, to an old release this site never used would be misjudged.
+- **Known:** the bare test page has the browser's own 8 px margin around it, as neither WEX's CSS nor QSD sets one.
 
 ### Foundation profile version 2 (QSD Builder, 27 December 2026)
 

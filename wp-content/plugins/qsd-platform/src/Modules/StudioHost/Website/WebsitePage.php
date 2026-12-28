@@ -6,12 +6,16 @@ use QSD\Platform\Modules\StudioHost\StudioRecordStore;
 use QSD\Platform\Modules\StudioHost\StudioStagingPointer;
 
 /**
- * WebsitePage — one separate test page on staging, `/website-test/`, with one
- * slot: `header`, which shows the published template `header`. The site's own
- * pages and header are not involved. Also serves the page's CSS and fonts, all
- * from this site.
+ * WebsitePage — one separate test page on staging, `/website-test/`, with two
+ * slots, `header` and `footer`. The site's own pages, header and footer are not
+ * involved. Also serves the page's CSS and fonts, all from this site.
  *
- * The slot is off until it is turned on (`StudioWebsiteController`). Only the
+ * The test page stands for one page of the website, the front page unless set
+ * otherwise, and each slot shows the published template of its kind whose Display
+ * Conditions fit that page best (`WebsiteConditions`). While template `header`
+ * has no conditions the header slot shows it wherever nothing else fits.
+ *
+ * A slot is off until it is turned on (`StudioWebsiteController`). Only the
  * published record's website version is read, and it is checked again before it
  * is written. When anything is missing or wrong the slot shows what it had
  * before, the reason is logged, and the visitor sees no error.
@@ -24,10 +28,12 @@ final class WebsitePage
 {
     public const PATH      = '/website-test/';
     public const SLOTS     = 'qsd_website_slots';
+    public const STANDS    = 'qsd_website_test_page';
+    private const FRONT    = ['where' => 'singular', 'type' => 'front-page'];
     private const QUERY    = 'qsd_website';
     private const FILE     = 'qsd_website_file';
     private const FILES_AT = 'qsd-website';
-    private const BEFORE   = '<p>Header: none shown</p>';
+    private const BEFORE   = ['header' => '<p>Header: none shown</p>', 'footer' => '<p>Footer: none shown</p>'];
     private const FOREVER  = 'public, max-age=31536000, immutable';
     private const TYPES    = ['css' => 'text/css; charset=utf-8', 'woff2' => 'font/woff2', 'woff' => 'font/woff'];
 
@@ -43,7 +49,8 @@ final class WebsitePage
         private StudioRecordStore $store = new StudioRecordStore(),
         private WebsiteFiles $files = new WebsiteFiles(),
         private WebsiteRelease $release = new WebsiteRelease(),
-        ?\Closure $isStaging = null
+        ?\Closure $isStaging = null,
+        private WebsitePlaces $places = new WebsitePlaces()
     ) {
         $this->isStaging = $isStaging ?? static fn(): bool => (new StudioStagingPointer())->describeGate()['active'];
     }
@@ -128,16 +135,22 @@ final class WebsitePage
 
     private function page(): array
     {
-        $header = self::BEFORE;
+        $shown  = self::BEFORE;
         $styles = [];
         $hosts  = [];
-        if (self::isOn()) {
+        foreach (array_filter(array_keys(self::BEFORE), self::isOn(...)) as $slot) {
             try {
-                ['html' => $header, 'styles' => $styles, 'hosts' => $hosts] = $this->header();
+                $part         = $this->part($slot);
+                $shown[$slot] = $part['html'];
+                $styles       = [...$styles, ...$part['styles']];
+                $hosts        = [...$hosts, ...$part['hosts']];
             } catch (\Throwable $problem) {
-                error_log('QSD website: ' . self::PATH . " shows no published header: {$problem->getMessage()}");
+                error_log('QSD website: ' . self::PATH . " shows no published {$slot}: {$problem->getMessage()}");
             }
         }
+        // The release's and the Foundation's styles are the same for both slots.
+        $styles = array_unique($styles);
+        $hosts  = array_unique($hosts);
         $links = implode('', array_map(static fn(string $style): string => "<link rel=\"stylesheet\" href=\"{$style}\">\n", $styles));
         $allow = implode(' ', array_map(static fn(string $host): string => "https://{$host}", $hosts));
 
@@ -154,21 +167,45 @@ final class WebsitePage
             ],
             'body'    => "<!DOCTYPE html>\n<html lang=\"en-AU\">\n<head>\n<meta charset=\"utf-8\">\n"
                 . "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Website test</title>\n{$links}</head>\n"
-                . "<body>\n{$header}\n<main><p>This page is for testing the published header.</p></main>\n</body>\n</html>\n",
+                . "<body>\n{$shown['header']}\n<main><p>This page is for testing the published header and footer.</p></main>\n{$shown['footer']}\n</body>\n</html>\n",
         ];
     }
 
+    /**
+     * The template that a slot shows on the page the test page stands for, or
+     * null when there is none. Of the templates that fit, those not published for
+     * the website are passed over. One that cannot be read is an error, never
+     * silently another template.
+     *
+     * @return array{id: string, record: string, version: string}|null
+     */
+    public function chosen(string $slot): ?array
+    {
+        $conditions = $this->store->conditions();
+        $address    = self::standsFor();
+        $places     = $this->places->isAddress($address) ? $this->places->at($address) : null;
+        $ids        = $places === null ? [] : WebsiteConditions::fitting($conditions, $places);
+        if ($slot === 'header' && !array_key_exists('header', $conditions)) {
+            $ids[] = 'header';
+        }
+        foreach ($ids as $id) {
+            $pair = $this->store->published(StudioRecordStore::TEMPLATE_PREFIX . $id);
+            if ($pair['record'] !== null && $pair['version'] !== null && json_decode($pair['record'])->kind === $slot) {
+                return ['id' => $id, ...$pair];
+            }
+        }
+
+        return null;
+    }
+
     /** @return array{html: string, styles: string[], hosts: string[]} */
-    private function header(): array
+    private function part(string $slot): array
     {
         $release = $this->release->current() ?? throw new \RuntimeException('there is no website release yet');
-        $pair    = $this->store->published(StudioRecordStore::TEMPLATE_PREFIX . 'header');
-        if ($pair['record'] === null || $pair['version'] === null) {
-            throw new \RuntimeException('nothing is published for it');
-        }
-        $part = WebsiteVersion::part($pair['version'], $pair['record'], 'header');
+        $chosen  = $this->chosen($slot) ?? throw new \RuntimeException('nothing is published for it');
+        $part    = WebsiteVersion::part($chosen['version'], $chosen['record'], $chosen['id']);
         if ($part === null || !in_array($part->schema, $release['parts'], true)) {
-            throw new \RuntimeException('its version cannot be shown with this release');
+            throw new \RuntimeException("the version of {$chosen['id']} cannot be shown with this release");
         }
         $written = WebsiteWriter::part($part, $release['devices']);
         $at      = (string) parse_url(home_url('/'), PHP_URL_PATH) . self::FILES_AT;
@@ -201,13 +238,35 @@ final class WebsitePage
         return WebsiteWriter::foundation($foundation, $release['devices']);
     }
 
-    public static function isOn(): bool
+    /** @return array<string, bool> each slot, and whether it is on */
+    public static function slots(): array
     {
-        return get_option(self::SLOTS) === 'header';
+        $on = explode(',', (string) get_option(self::SLOTS, ''));
+
+        return array_map(static fn(string $slot): bool => in_array($slot, $on, true), array_combine(array_keys(self::BEFORE), array_keys(self::BEFORE)));
     }
 
-    public static function turn(bool $on): void
+    public static function isOn(string $slot): bool
     {
-        update_option(self::SLOTS, $on ? 'header' : '', true);
+        return self::slots()[$slot] ?? false;
+    }
+
+    public static function turn(string $slot, bool $on): void
+    {
+        update_option(self::SLOTS, implode(',', array_keys(array_filter([...self::slots(), $slot => $on]))), true);
+    }
+
+    /** Which page of the website the test page stands for. @return array{where: string, type: string, id?: string} */
+    public static function standsFor(): array
+    {
+        $address = json_decode((string) get_option(self::STANDS, ''), true);
+
+        return is_array($address) ? $address : self::FRONT;
+    }
+
+    /** @param array{where: string, type: string, id?: string} $address accepted by `WebsitePlaces::isAddress()` */
+    public static function standFor(array $address): void
+    {
+        update_option(self::STANDS, wp_json_encode($address), false);
     }
 }

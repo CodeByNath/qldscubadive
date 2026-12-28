@@ -2,9 +2,9 @@
 
 /**
  * Runs WEX's website version test cases (`website-version-fixtures.json`, WEX's
- * own file from WEXdesigns a95bad39: replace it whole, never edit it) through
+ * own file from WEXdesigns 2c34f75a: replace it whole, never edit it) through
  * this server's own PHP. Used by the staging diagnostic and by
- * `tests/studio-website-version.php`. It stores nothing.
+ * `tests/studio-website.php`. It stores nothing.
  *
  * @return array{cases: int, failed: string[]}
  */

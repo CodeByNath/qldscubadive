@@ -5,6 +5,7 @@ namespace QSD\Platform\Modules\StudioHost\Website;
 use QSD\Platform\Modules\StudioHost\StudioAssetPath;
 use QSD\Platform\Modules\StudioHost\StudioRecordStore;
 use QSD\Platform\Modules\StudioHost\StudioRecordValidator as Records;
+use QSD\Platform\Modules\StudioHost\StudioStagingPointer;
 
 /**
  * WebsiteRelease — which WEX release the website draws with, and QSD's checked
@@ -21,6 +22,8 @@ use QSD\Platform\Modules\StudioHost\StudioRecordValidator as Records;
 final class WebsiteRelease
 {
     public const OPTION   = 'qsd_website_release';
+    /** The first published pointer whose release has CSS for menus (WEX ADR 0055). `website.json` does not tell. */
+    private const MENUS_FROM = 524;
     private const FILE     = 'website.json';
     private const CONTRACT = 'wex-website@1';
     private const PAUSE    = 'qsd_website_release_pause';
@@ -68,6 +71,18 @@ final class WebsiteRelease
 
             return false;
         }
+    }
+
+    /**
+     * Whether the release in use has CSS for menus: it is the one that the
+     * Studio's pointer names, and that pointer is not older than menus. A fixed
+     * pin has no pointer, so not there.
+     */
+    public function drawsMenus(StudioStagingPointer $pointer = new StudioStagingPointer()): bool
+    {
+        $state = $pointer->inspectStoredState();
+
+        return $state['state'] === 'valid' && $state['sequence'] >= self::MENUS_FROM && $this->matches(['releaseId' => $state['releaseId']]);
     }
 
     /**

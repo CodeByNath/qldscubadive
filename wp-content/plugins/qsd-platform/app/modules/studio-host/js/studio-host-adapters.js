@@ -36,6 +36,14 @@
   const website = (kind) =>
     config.website === true ? { website: async () => (await request('website'))[kind] } : {};
 
+  /* Where a Header or a Footer is shown (WEX ADR 0053). */
+  const conditions = {
+    list: () => request('conditions'),
+    save: (record) => request(`conditions/${encodeURIComponent(record.template)}`, 'PUT', record),
+    places: () => request('places'),
+    search: (type, words) => request('places/search', 'POST', { type, words }),
+  };
+
   const at = (id) => `templates/${encodeURIComponent(id)}`;
   globalThis.wexStudioHostOptions = {
     ...globalThis.wexStudioHostOptions,
@@ -45,7 +53,11 @@
       publish: (template, made) => request(`${at(template.id)}/publish`, 'PUT', published(template, made, 'part')),
       list: () => request('templates'),
       remove: (id) => request(at(id), 'DELETE'),
+      overview: () => request('overview'),
+      conditions,
       ...website('templates'),
+      // Menus are published only while the website's CSS can draw them (WEX ADR 0055).
+      ...(config.website === true && config.menus === true ? { websiteDraws: ['menus'] } : {}),
     },
     foundationProfileAdapter: {
       load: () => request('foundation-profile'),

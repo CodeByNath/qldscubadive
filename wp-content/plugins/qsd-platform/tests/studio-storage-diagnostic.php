@@ -176,19 +176,20 @@ $plugin = $root . '/wp-content/plugins/qsd-platform/app/cli';
 mkdir($plugin, 0777, true);
 copy(__DIR__ . '/../app/cli/studio-staging-diagnostic.php', $plugin . '/studio-staging-diagnostic.php');
 file_put_contents($plugin . '/studio-website-contract.php', "<?php return ['cases' => 1, 'failed' => []];");
+file_put_contents($plugin . '/website-conditions-contract.php', "<?php return ['cases' => 2, 'failed' => []];");
 $stub = <<<'PHP'
 <?php
 namespace QSD\Platform\Modules\StudioHost;
 final class StudioStagingDiagnostic { public static function report(): array { return ['releaseId' => 'release', 'gateActive' => true]; } }
 final class StudioStorageDiagnostic { public static function report(int $baseline): array { return ['baseline' => $baseline > 0]; } }
 namespace QSD\Platform\Modules\StudioHost\Website;
-final class WebsiteDiagnostic { public static function report(array $contract): array { return $contract; } }
+final class WebsiteDiagnostic { public static function report(array $contract, array $conditions): array { return [$contract, $conditions]; } }
 PHP;
 file_put_contents($root . '/wp-load.php', $stub);
 $output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($plugin . '/studio-staging-diagnostic.php'));
-check(json_decode($output, true) === ['releaseId' => 'release', 'gateActive' => true, 'storage' => ['baseline' => true], 'website' => ['cases' => 1, 'failed' => []]], 'keeps the release fields and adds storage and website', $output);
+check(json_decode($output, true) === ['releaseId' => 'release', 'gateActive' => true, 'storage' => ['baseline' => true], 'website' => [['cases' => 1, 'failed' => []], ['cases' => 2, 'failed' => []]]], 'keeps the release fields and adds storage and website', $output);
 
-foreach ([$plugin . '/studio-staging-diagnostic.php', $plugin . '/studio-website-contract.php', $root . '/wp-load.php'] as $file) {
+foreach ([$plugin . '/studio-staging-diagnostic.php', $plugin . '/studio-website-contract.php', $plugin . '/website-conditions-contract.php', $root . '/wp-load.php'] as $file) {
     unlink($file);
 }
 foreach (['/wp-content/plugins/qsd-platform/app/cli', '/wp-content/plugins/qsd-platform/app', '/wp-content/plugins/qsd-platform', '/wp-content/plugins', '/wp-content', '/uploads', ''] as $dir) {

@@ -183,7 +183,7 @@ class StudioRecordController
     private function store(string $key, string $slot, string $json, ?string $version): \WP_REST_Response
     {
         return $this->guard(function () use ($key, $slot, $json, $version): \WP_REST_Response {
-            $revision = $this->store->put($key, $slot, $json, $version);
+            $revision = $this->store->put($key, $slot, $json, $version, get_current_user_id());
             if ($slot === 'published') {
                 $this->cache->clear();
             }

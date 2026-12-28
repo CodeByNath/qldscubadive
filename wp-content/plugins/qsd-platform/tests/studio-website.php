@@ -66,7 +66,7 @@ $version2 = str_replace(WebsiteVersion::digest($one->record), WebsiteVersion::di
 
 echo "WEX's shared cases\n";
 $contract = require __DIR__ . '/../app/cli/studio-website-contract.php';
-check($contract['cases'] === 84 && $contract['failed'] === [], 'all 84 give the stated result, HTML and CSS byte for byte', $contract);
+check($contract['cases'] === 98 && $contract['failed'] === [], 'all 98 give the stated result, HTML and CSS byte for byte', $contract);
 
 echo "\npublishing a record with its version\n";
 $count = 0;
@@ -179,7 +179,7 @@ $controller->saveTemplate(new WP_REST_Request(['id' => 'header'], $one->record))
 $before = $wpdb->rows;
 $wpdb->failOn = 'DELETE';
 check($controller->removeTemplate(new WP_REST_Request(['id' => 'header']))->status === 500 && $wpdb->rows === $before, 'a delete that fails halfway keeps record and version');
-check($controller->removeTemplate(new WP_REST_Request(['id' => 'header']))->status === 200 && array_keys($wpdb->rows) === [HEADER], 'a delete removes saved, published, version and recovery together', array_keys($wpdb->rows));
+check($controller->removeTemplate(new WP_REST_Request(['id' => 'header']))->status === 200 && array_keys($wpdb->rows) === [HEADER], 'a delete removes saved, published, version, recovery and what is known of it together', array_keys($wpdb->rows));
 check($store->published(HEADER) === ['record' => null, 'version' => null], 'and nothing is published');
 
 echo "\nthe copy of a release\n";
@@ -258,8 +258,8 @@ $off = $show();
 check($off['status'] === 200 && !str_contains($off['body'], 'data-wex') && !str_contains($off['body'], '<link') && $logged() === '', 'the slot is off by default, and the page shows what it had');
 $states = new StudioWebsiteController($store, $release, $cache);
 $cleared = [];
-check($states->turn(new WP_REST_Request([], '{"on":"yes"}'))->status === 400, 'the switch takes only true or false');
-$state = $states->turn(new WP_REST_Request([], '{"on":true}'))->data;
+check($states->turn(new WP_REST_Request(['slot' => 'header'], '{"on":"yes"}'))->status === 400, 'the switch takes only true or false');
+$state = $states->turn(new WP_REST_Request(['slot' => 'header'], '{"on":true}'))->data;
 check($state['templates'] === [['id' => 'header', 'contract' => 'wex-website-part@1']] && $state['foundation'] === null && $state['page']['header'] === true && $state['release'] === 'rel-3', 'the state names the published version', $state);
 check($cleared === [['https://qsd.test/website-test/', false]], 'turning it clears the page', $cleared);
 $on = $show();
@@ -305,7 +305,7 @@ $wpdb->rows = $rows;
 $controller->removeTemplate(new WP_REST_Request(['id' => 'header']));
 check($show() === $off, 'removing the template brings back what was there');
 $wpdb->rows = $rows;
-$states->turn(new WP_REST_Request([], '{"on":false}'));
+$states->turn(new WP_REST_Request(['slot' => 'header'], '{"on":false}'));
 check($show() === $off && $wpdb->rows === $rows, 'turning the slot off does too, and changes no record');
 $isStaging = false;
 check($show()['status'] === 404 && $page->answer('release', 'rel-3/assets/plex-400.woff2')['status'] === 404, 'outside staging the page and its files do not exist');
@@ -344,7 +344,7 @@ foreach ($routes as $name => $permission) {
         $open[] = $name;
     }
 }
-check(count($routes) === 10 && $open === [], 'every route needs the capability and the nonce', $open ?: array_keys($routes));
+check(count($routes) === 11 && $open === [], 'every route needs the capability and the nonce', $open ?: array_keys($routes));
 
 // Clean up.
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($__uploads, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $entry) {

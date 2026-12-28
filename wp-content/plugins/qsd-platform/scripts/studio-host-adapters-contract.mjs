@@ -72,7 +72,32 @@ assert.deepEqual([await templates.website(), await foundation.website()], [[], n
 reply = { ok: false, body: { message: 'No.' } };
 await assert.rejects(templates.website(), /No\./, 'a failed answer is never read as nothing published');
 
+// Menus are offered only when the host says that the website's CSS has them, and never without website().
+const drawsWith = (settings) => {
+  const made = {};
+  const view = { QSDStudioConfig: { ...window.QSDStudioConfig, ...settings } };
+  new Function('window', 'document', 'fetch', 'FormData', 'globalThis', source)(view, new Window().document, fetch, FormData, made);
+  return made.wexStudioHostOptions.templateAdapter.websiteDraws;
+};
+assert.deepEqual(drawsWith({ website: true, menus: true }), ['menus']);
+for (const settings of [{ website: true }, { website: true, menus: false }, { website: false, menus: true }]) assert.equal(drawsWith(settings), undefined);
+
+// Display Conditions and the overview are always offered, whole.
+assert.deepEqual(Object.keys(templateAdapter.conditions).sort(), ['list', 'places', 'save', 'search']);
+const placed = { schema: 'wex-template-conditions@1', template: 'header', conditions: [{ use: 'include', where: 'site' }] };
+reply = { ok: true, body: [placed] };
+calls.length = 0;
+assert.deepEqual(await templateAdapter.conditions.list(), [placed]);
+await templateAdapter.conditions.save(placed);
+await templateAdapter.conditions.places();
+await templateAdapter.conditions.search('page', 'dive & "a"');
+await templateAdapter.overview();
+assert.deepEqual(calls.map((c) => `${c.method} ${c.url.split('/studio/')[1]}`), ['GET conditions', 'PUT conditions/header', 'GET places', 'POST places/search', 'GET overview']);
+assert.deepEqual([calls[1].body, calls[3].body], [JSON.stringify(placed), JSON.stringify({ type: 'page', words: 'dive & "a"' })]);
+assert.ok(calls.every((c) => c.headers['X-WP-Nonce'] === 'n1'));
+
 reply = { ok: false, body: { message: 'Refused.' } };
+await assert.rejects(templateAdapter.conditions.save(placed), /Refused/);
 await assert.rejects(templateAdapter.save(template), /Refused/);
 await assert.rejects(foundationProfileAdapter.publish({}), /Refused/);
 reply = { ok: true, body: null };
