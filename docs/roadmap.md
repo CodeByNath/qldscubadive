@@ -201,7 +201,9 @@ Contracts pinned at WEX `2c34f75a65bcffcd5b268443a19bb5bc16b638ed` (pointer 525)
 - **Built, for staging:** conditions stored beside their template and deleted with it, the template overview, the website's places and their search (Services by Platform ID), the choice of a Header and a Footer by exactness, a `footer` slot on `/website-test/`, and a setting for the page the test page stands for.
 - **Menus:** the closed check has WEX's four menu elements and pairs each button with its panel. The Studio may publish menus while the website draws with a release from pointer 524 on.
 - **Waiting for the Owner:** publishing the new WEX Header in the staging Studio, and deciding when it takes the place of the site's own.
-- **To raise with WEX:** the contract does not say whether a direct sort goes before a `-child` one when neither has a chosen item (QSD: equal, the one saved last). `website.json` does not say whether a release draws menus, so QSD goes by the pointer's sequence; a rollback, under a higher number, to an old release this site never used would be misjudged.
+- **Open question for WEX, for the Owner to pass on:** section 3 of the contract puts a direct sort before `-child` and `-any-child` when each has a chosen item, then says "the same without an `item`". It does not say whether that order holds there too, nor how `-child` and `-any-child` compare. ADR 0053, rule 8, has no such order. QSD keeps them equal, the one saved last first, until WEX answers. No template of the Owner's is affected today.
+- **To raise with WEX:** `website.json` does not say whether a release draws menus, so QSD goes by the pointer's sequence; a rollback, under a higher number, to an old release this site never used would be misjudged.
+- **Service ownership verified (28 December 2026):** the Service adapter only reads; see [Project History 001](project-history/001-studio-display-conditions-and-menus.md).
 - **Known:** the bare test page has the browser's own 8 px margin around it, as neither WEX's CSS nor QSD sets one.
 
 ### Foundation profile version 2 (QSD Builder, 27 December 2026)

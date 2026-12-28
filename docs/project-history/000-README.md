@@ -15,4 +15,4 @@ The platform core (Service and Category Stations, Platform Identifier Station, l
 
 ## Milestones
 
-None recorded yet.
+- [001: Studio templates on the staging test page, with Display Conditions and menus](001-studio-display-conditions-and-menus.md) (28 December 2026; final runtime acceptance pending when written)
