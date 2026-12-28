@@ -91,10 +91,19 @@ WordPress is the runtime and storage host. The theme is a passive document shell
 /station/ rewrite route → plugin document template → login gate | access denied | mount → platform runtime → Stations
 ```
 
-Runtime configuration flows through `window.QSDConfig`, written only on the `/station/` route; no platform asset loads anywhere else.
+Runtime configuration flows through `window.QSDConfig`, written only on the `/station/` route; no Admin Station asset loads elsewhere. The separate WEX `/studio/` host has its own gated configuration, assets and adapters (see §9).
 
 ## 8. Change standard
 
 Preserve capability, validation, authority, native identity, dependency direction, runtime safety, and public contracts together. Line count, fewer files, generic reuse, or delivery speed is never a sufficient reason to compromise them.
 
 Before replacing UI or infrastructure, inventory established actions, states, guards, error handling, persistence, and downstream contracts. After ownership or paths move, update imports, contracts/tests, Code Maps, local instructions, links, and applicable generated output. Validate only what was actually run and report missing PHP or browser runtime honestly.
+
+## 9. WEX integration boundary (Owner approved, 28 December 2026)
+
+QSD is the first consuming business of the independent WEX website-building product. QSD owns its domain Stations, Platform IDs, lifecycle, permissions, business data and eligibility; WEX owns generic website composition, visual registration, template/field/form contracts and the eventual reusable website runtime. WordPress remains runtime/storage host. Generic WEX host/delivery capability currently in QSD must remain separable behind explicit adapters; QSD-specific rules must not enter WEX. Do not extract a plugin or rewrite Services now.
+
+- WEX master templates keep their stable identities and fingerprints; host-owned local duplicates have separate identity. Site-scoped copies, data, Foundation and assignments belong to the business. Releases offer drafts; explicit Publish is the public boundary. Preserve local modifications, separate saved/published records, atomic record/artifact binding, compatibility and fail-closed handling. Before commercial use, enforce editor-observed revision checks for stale writes (not just DB locking), recovery, cache invalidation and compatible rendering/rollback.
+- Public data comes only through owning domain contracts: a typed stable field mapping to single records or bounded collections, not direct WEX access to QSD storage. The host validates eligibility, permissions, escaping and fallback. Only settled Active business records can be publicly rendered, including via search/archives, menus, sitemaps, feeds, direct routes, REST and cache. No drafts, examples or private fields in public output.
+- Managed Pages (later): explicitly managed native WordPress pages may use `post_status=publish` for storage, but QSD visibility is governed by its platform lifecycle; complete first Save creates Pending, Publish settles and activates, Disable masks, Enable/Restore returns to Pending, archive/trash/delete follow the locked contract and tombstones. Page identity uses existing Platform Identifier infrastructure; template identity is a reference, not a replacement. Public eligibility precedes template/fallback selection. Existing Services remain untouched.
+- Follow the Owner-approved sequence and current bounded assignments in [the roadmap](../roadmap.md). Keep test-page delivery separate from actual site cutover; no production changes without explicit Owner approval. See [WEX's approved product direction](https://github.com/CodeByNath/WEXdesigns/blob/main/docs/decisions/0052-wex-template-kits.md) for the integration context; QSD's own architecture remains authoritative for QSD.
