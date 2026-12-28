@@ -1,42 +1,22 @@
-# QSD Website Delivery — a published template on a staging test page
+# QSD Website Delivery — Display Conditions, then menus
 
 Status: BUILDER ACTION REQUIRED
-Phase: 4 — Website delivery: connect and prove the publishing pipeline on staging
-Actor: BUILDER:CODER, once the Owner has published a real Header (see "Waiting for the Owner")
+Phase: 4 — Complete Header delivery on staging, Display Conditions then menus
+Actor: BUILDER:CODER
 Builder: CODER — Claude Code in QSD
 
-Owner assignment, 27 December 2026 (in chat): complete the publishing connection as **one** Builder package, staging deployment included, with one final report for Reviewer. This continues the sections 1–5 candidate `78763a8`, which had not been reviewed; its evidence is in this file at `8be459d`. Excluded: WEXdesigns, the present public Header, production, managed Pages.
+Owner approved the final WEX/QSD direction and safeguards, 28 December 2026. This is one bounded package, not authority to change the nine-step sequence. Read QSD main roadmap and [architecture standards](https://github.com/CodeByNath/qldscubadive/blob/main/docs/architecture/platform-architecture-standards-v1.md); read Studio Host/Website Delivery Code Maps on the exact staging topic. WEX is independent; QSD owns business data, identities and lifecycle. Services are locked.
 
-## Delivered
+## Assignment
 
-- **Commit:** `99b1eafcbc81b8ac4bce9aa80c70b57a5e9b4ade` on `wex-studio-staging-package` and `staging`. [Run 52078488541](https://github.com/CodeByNath/qldscubadive/actions/runs/52078488541) passed, test and deploy; the live marker names it. Not on `main`.
-- **`website()`** on both adapters, offered only while `WebsiteRelease::matches()`: the website draws with exactly the Studio's release. After a failed copy or a Studio rollback it is not offered, and a slot with a version refuses Publish with 409.
-- **Local checks:** typecheck, 33 PHP test files, build, 28 JS checks, docs. CI ran `npm test` whole.
+1. Reuse `wex-studio-staging-package` at `99b1eafcbc81b8ac4bce9aa80c70b57a5e9b4ade` (also staging; [CI/deploy 52078488541](https://github.com/CodeByNath/qldscubadive/actions/runs/52078488541) passed; not on main). Read [WEX brief](https://github.com/CodeByNath/WEXdesigns/blob/181a3d7a8f1be1158f26c7f325f4e2fcb4b3ef2f/docs/integration/qsd-brief-conditions-and-menus.md), its contracts and fixtures pinned at `2c34f75a65bcffcd5b268443a19bb5bc16b638ed` (pointer 525).
+2. Implement Display Conditions first: storage/atomic deletion, overview, typed places/search and conditions adapter, deterministic Header/Footer resolution on the isolated test page and cache invalidation. Use stable authoritative identities; validate shape, permission and nonce. Advertise each capability only after its complete contract works.
+3. Implement menus second: exact closed version validation and shared fixtures, checked writer and compatible release CSS/fonts, then advertise `websiteDraws: ['menus']`. No script, shortcode, PHP or invented presentation. Preserve current site Header/Footer, staging route only.
+4. Test with isolated records (not Owner content): all contract rows, rejected inputs, concurrent writes, deletion, signed-out route refusal, responsive and keyboard/menu behaviour; actual devices/browsers where available. Run `npm test` and `npm run docs:check`; report untested cases. Preserve revision, atomic artifact binding, site isolation, recovery and lifecycle. Editor-observed stale-write rejection is a separate pre-commercial safeguard, not licence to widen this package.
+5. Provide one final report per brief, with exact candidate SHA, CI/staging deployment evidence and runtime findings separated. Owner publishes the new real Header and Foundation; verify save/draft isolation, published reload, responsive parity, overrides, security headers, slot-off fallback. Actual site cutover remains separately authorised. Reconcile the main roadmap/architecture documentation with topic history without losing either before future reviewed main integration.
 
-## Results on staging
+Footer WEX work proceeds independently. Plan typed data contract during Steps 2–4, but no managed Pages, data repeaters, full kit, generic plugin extraction, production, wider deployment, change to Services or WEX repository changes in this package.
 
-| Check | Result |
-| --- | --- |
-| Release 518 | Pointer, manifest digest and source `a95bad39…` confirmed. All 2 style sheets and 72 fonts that QSD serves match the manifest, with `nosniff`, right types and long cache times |
-| Adapters | Signed in, on release 518: `website()` answers `[]` and `null`, as nothing has a version yet |
-| Slot | Turned on, off, on. Fallback the same each time; records unchanged. **Now on**, showing "none shown" |
-| Signed out | 401 on state, switch, read, publish and delete (8 routes) |
-| Real Studio output | Publish pressed in the live Studio with every write held in the browser. The one request carried a version; QSD's own code, run locally, accepts and writes it, and refuses it with a changed record or another template's id. Nothing was stored |
-| Site | Home page has nothing from this work |
+## Prior evidence (27 December)
 
-## The Header's identity: no decision needed
-
-The slot shows template `header`. The Studio's own **Header** card opens exactly that id, unused so far. `header-el-244ag2iciu4ufga7` is an added template, "QSD Audit Header 2026-12-27", with one line of text. It is not rekeyed, mapped or removed. The contract stands.
-
-## Waiting for the Owner
-
-1. Build a Header in the **Header** card, Save, then Publish.
-2. Make one real Foundation change and Publish it. None is stored on staging yet.
-
-## Still to prove, then one Reviewer handoff
-
-Done-when 4, 5, 6 (security headers with a header drawn), 7 and 8 with real content: Save does not show; Publish does and survives reload; Desktop, Tablet and Mobile match the Studio; a Foundation change reaches the Header without changing its part; element overrides win; slot off with a real Header. Then the roadmap and Drive handover.
-
-## Going back
-
-Turn the slot off: `PUT studio/website/header` with `{"on": false}`. Records stay. To stop versions, redeploy `78763a8`; a slot that has a version then refuses Publish with 409. Never go below `66a7fb0` once a version 2 Foundation is stored.
+The existing fixed `header` test slot and `website()` adapters were deployed at the exact base above; release 518 checks confirmed CSS/fonts, signed-out refusal and isolated slot toggling. Real WEX simple Header proof at pointer 520 is reported by WEX; new pointer 525 menu Header is not yet proven here. Preserve prior reports at the previous coordination commit `b8ada19a30d7b5f798dd7a57799ffbb78b1d0caf`. No inference of production readiness.
