@@ -9,7 +9,10 @@ declare(strict_types=1);
 function wp_json_encode(mixed $value): string { return (string) json_encode($value); }
 $__options = [];
 function get_option(string $name, mixed $default = false): mixed { return $GLOBALS['__options'][$name] ?? $default; }
-function update_option(string $name, mixed $value): bool { $GLOBALS['__options'][$name] = $value; return true; }
+function update_option(string $name, mixed $value): bool { if (($GLOBALS['__refuse'] ?? '-') === strstr($name, ':', true)) { return false; } $GLOBALS['__options'][$name] = $value; return true; }
+function delete_option(string $name): bool { unset($GLOBALS['__options'][$name]); return true; }
+function add_rewrite_rule(string $rule, string $to, string $where): void {}
+function flush_rewrite_rules(bool $hard): void {}
 $__transients = [];
 function get_transient(string $name): mixed { return $GLOBALS['__transients'][$name] ?? false; }
 function set_transient(string $name, mixed $value): bool { $GLOBALS['__transients'][$name] = $value; return true; }
@@ -45,6 +48,7 @@ use QSD\Platform\Modules\StudioHost\Website\WebsiteCache;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteFiles;
 use QSD\Platform\Modules\StudioHost\Website\WebsitePage;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteRelease;
+use QSD\Platform\Modules\StudioHost\Website\WebsiteScripts;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteVersion;
 
 const ROW = ConnectionStore::PREFIX . 'scroll';
@@ -101,6 +105,19 @@ $publish = static function (object $case) use ($records): WP_REST_Response {
 };
 $show = static fn(): string => $page->answer('page', '')['body'];
 $js = static fn(string $id): array => $page->answer('release', $id . '/' . SCRIPT);
+/** The options row that holds a script. */
+$row_of = static fn(string $contents): string => WebsiteScripts::PREFIX . hash('sha256', WebsiteScripts::digest($contents));
+$rows_of_scripts = static fn(): array => array_filter(array_keys($GLOBALS['__options']), static fn(string $name): bool => str_starts_with($name, WebsiteScripts::PREFIX));
+/** Every file a web server could serve by itself that is not CSS or a font. */
+$public = static function (): array {
+    $found = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($GLOBALS['__uploads'], FilesystemIterator::SKIP_DOTS)) as $file) {
+        if (!in_array($file->getExtension(), ['css', 'woff2'], true)) {
+            $found[] = (string) $file;
+        }
+    }
+    return $found;
+};
 $__user = 7;
 $__admin = true;
 
@@ -128,19 +145,45 @@ foreach ([
     $follow('rel-2', $has, $changed);
     check($using() === 'rel-1' && $release->script() === SCRIPT && str_contains($logged(), 'rel-2'), "{$label}: the copy in use stays with its script, and it is logged");
 }
-$path = "{$__uploads}/qsd-website/releases/rel-1/" . SCRIPT;
+$__refuse = rtrim(WebsiteScripts::PREFIX, ':');
+$follow('rel-2', $files(more: [SCRIPT => 'moves(2)']));
+$__refuse = '-';
+check($using() === 'rel-1' && $release->script() === SCRIPT && str_contains($logged(), 'could not be stored'), 'nor is a release used whose script could not be stored');
+check($public() === [] && isset($__options[$row_of('moves()')]), 'the script is not among the files a web server can serve', $public());
+
+echo "\nscripts an earlier QSD left in the public files\n";
+$assets = "{$__uploads}/qsd-website/releases/rel-1/assets";
+$leave = static function () use ($assets): void { file_put_contents("{$assets}/" . basename(SCRIPT), 'moves()'); file_put_contents("{$assets}/.0123456789abcdef", 'mov'); };
+$leave();
+unset($__options['qsd_website_scripts_moved']);
+$cleared = 0;
+$page->registerRoutes();
+check($public() === [] && is_file("{$assets}/wex-website-b2.css") && $cleared === 1, 'are gone with the first request, and its CSS stays', $public());
+$leave();
+$page->registerRoutes();
+check($public() !== [], 'later requests do not look again');
+$follow('rel-1', $files());
+check($public() === [] && $asked === [] && $release->script() === SCRIPT, 'but each opening of the Studio does, as after a rollback of QSD');
+$leave();
+unset($__options['qsd_website_scripts_moved']);
+chmod($assets, 0555);
+$page->registerRoutes();
+check($public() !== [] && !isset($__options['qsd_website_scripts_moved']) && str_contains($logged(), 'could not be removed'), 'what cannot be removed is logged');
+chmod($assets, 0777);
+$page->registerRoutes();
+check($public() === [], 'and tried again');
 
 echo "\ncompleting a copy made before QSD kept scripts\n";
 $old = json_decode($__options[WebsiteRelease::OPTION], true);
 unset($old['kept'], $old['unknown']);
 $__options[WebsiteRelease::OPTION] = json_encode($old);
-unlink($path);
+unset($__options[$row_of('moves()')]);
 check($using() === 'rel-1' && $status() === 'unavailable', 'it is still in use, and has no script');
 $follow('rel-1', $files(), [SCRIPT => 'tampered()']);
-check($using() === 'rel-1' && !is_file($path) && str_contains($logged(), 'rel-1'), 'a failed repair changes nothing');
+check($using() === 'rel-1' && $rows_of_scripts() === [] && str_contains($logged(), 'rel-1'), 'a failed repair changes nothing');
 $cleared = 0;
 $follow('rel-1', $files());
-check($release->script() === SCRIPT && file_get_contents($path) === 'moves()' && $cleared === 1 && $release->current()['earlier'] === ['rel-0'], 'the next one adds the script, and nothing else changes');
+check($release->script() === SCRIPT && isset($__options[$row_of('moves()')]) && $public() === [] && $cleared === 1 && $release->current()['earlier'] === ['rel-0'], 'the next one adds the script, and nothing else changes');
 check($asked === ['https://wex.test/rel-1/website.json', 'https://wex.test/rel-1/' . SCRIPT], 'fetching only that', $asked);
 $follow('rel-1', $files());
 check($asked === [], 'once');
@@ -183,7 +226,7 @@ $cleared = 0;
 $answer = $decide('approved');
 $row = json_decode($wpdb->rows[ROW], true);
 check($answer->status === 200 && $answer->data['connections'][0]['status'] === 'active' && $cleared === 1, 'an administrator\'s approval takes effect at once and clears the pages');
-check(array_diff_key($row, ['at' => 1]) === ['revision' => 1, 'site' => 'https://qsd.test/', 'decision' => 'approved', 'contract' => 'wex-website@1/scroll', 'terms' => 1, 'release' => 'rel-1', 'by' => 7, 'earlier' => []]
+check(array_diff_key($row, ['at' => 1]) === ['revision' => 1, 'site' => 'https://qsd.test/', 'decision' => 'approved', 'contract' => 'wex-website@1/scroll', 'terms' => 2, 'release' => 'rel-1', 'by' => 7, 'earlier' => []]
     && strtotime($row['at']) > time() - 60, 'who, when, on which website and for what are recorded', $row);
 check($answer->data['connections'][0]['decision']['by'] === 'Ana', 'and shown by name');
 $before = $wpdb->rows;
@@ -208,7 +251,8 @@ $csp = $page->answer('page', '')['headers']['Content-Security-Policy'];
 check(str_contains($csp, "; script-src 'self'; ") && !str_contains($csp, 'unsafe'), 'the page\'s security header allows this site\'s scripts only', $csp);
 check(substr_count($show(), 'data-wex-website-footer') === 1 && substr_count($show(), '<p>Line ') > 60, 'the page marks its footer and is long enough to scroll');
 $answer = $js('rel-1');
-check($answer === ['status' => 200, 'headers' => ['Content-Type' => 'text/javascript; charset=utf-8', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'public, max-age=31536000, immutable'], 'body' => 'moves()'], 'the script is served from here with its type, for good', $answer);
+check($answer === ['status' => 200, 'headers' => ['Content-Type' => 'text/javascript; charset=utf-8', 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store'], 'body' => 'moves()'], 'the script is served from here with its type, and nobody may keep it', $answer);
+check($page->answer('release', 'rel-1/assets/wex-website-b2.css')['headers']['Cache-Control'] === 'public, max-age=31536000, immutable', 'CSS still is for good');
 foreach (['rel-1/assets/other.js', 'rel-1/assets/../' . SCRIPT, 'rel-9/' . SCRIPT, 'rel-1/' . SCRIPT . "\n", 'rel-0/' . SCRIPT] as $name) {
     check($page->answer('release', $name)['status'] === 404, 'no script for ' . json_encode($name));
 }
@@ -256,15 +300,17 @@ foreach (range(4, 9) as $n) {
     $follow("rel-{$n}", $files());
 }
 check(count($release->current()['kept']) === 5 && $js('rel-9')['status'] === 200 && $js('rel-1')['status'] === 404, 'scripts of the last five releases are kept');
+check(count($rows_of_scripts()) === 1 && $public() === [], 'the others are removed, and what several releases share is kept once', $rows_of_scripts());
 $two = $files([SCRIPT, 'assets/wex-website-scroll-b.js'], [SCRIPT => 'a()', 'assets/wex-website-scroll-b.js' => 'b()']);
 $follow('rel-10', $two);
 check($using() === 'rel-9', 'of two that look alike none is taken');
 
 echo "\nmore than was approved\n";
 $more = Capability::KNOWN;
-$more['scroll']['terms'] = 2;
+$more['scroll']['terms'] = 3;
 $asks = new StudioConnectionController($with($more));
 check($status($asks) === 'ask' && $with($more)->script() === null && $status() === 'active', 'an approval is not for wider terms: it is asked again, and not used until then');
+check($with($more)->scriptFile('rel-9', SCRIPT) === null && $with($more)->scriptFile('rel-8', SCRIPT) === null, 'nor is any script served under them, of this or an earlier release');
 check($decide('approved', $list()[0]['offer'], $asks)->status === 409, 'nor can what was shown for the old terms approve the new');
 $other = Capability::KNOWN;
 $other['scroll']['contract'] = 'wex-website@2/scroll';
@@ -280,15 +326,25 @@ check($status() === 'active', 'the approval stands where it was given');
 
 echo "\nwhen something is wrong\n";
 $rows = $wpdb->rows;
-$path = "{$__uploads}/qsd-website/releases/rel-9/" . SCRIPT;
+$kept = $row_of('moves()');
 $still = static fn(): bool => str_contains($show(), $needing[2]->html) && !str_contains($show(), '<script');
-file_put_contents($path, 'tampered()');
-check($status() === 'waiting' && $still() && $js('rel-9')['status'] === 404, 'a changed file is not used or served: the Header shows and stands still');
+$__options[$kept] = base64_encode('tampered()');
+check($status() === 'waiting' && $still() && $js('rel-9')['status'] === 404, 'a changed script is not used or served: the Header shows and stands still');
 check($publish($needing[0])->status === 409 && $wpdb->rows === $rows, 'and nothing that needs it is published');
+$loses = static function (string $when) use ($follow, $files, $using, $logged, $wpdb): void {
+    $rows = $wpdb->rows;
+    foreach (['names no script' => $files([], []), 'is from before scripts' => $files(null, []), 'has one QSD does not know' => $files(['assets/x.js'], ['assets/x.js' => 'x()'])] as $label => $has) {
+        $logged();
+        $follow('rel-11', $has);
+        check($using() === 'rel-9' && $wpdb->rows === $rows && str_contains($logged(), 'no script for a stored template'), "{$when}: a release that {$label} is not taken while a stored template needs one");
+    }
+};
+$loses('with a changed script');
 $follow('rel-9', $files());
-check($status() === 'active' && file_get_contents($path) === 'moves()', 'opening the Studio puts it right, and the approval still stands');
-unlink($path);
-check($status() === 'waiting' && $still(), 'the same without the file');
+check($status() === 'active' && $js('rel-9')['body'] === 'moves()', 'opening the Studio puts it right, and the approval still stands');
+unset($__options[$kept]);
+check($status() === 'waiting' && $still(), 'the same without the script');
+$loses('without the script');
 $follow('rel-9', $files());
 foreach (['damaged' => '{}', 'not JSON' => 'x', 'without a revision' => json_encode([...$row, 'revision' => 0])] as $label => $damaged) {
     $wpdb->rows[ROW] = $damaged;
@@ -309,6 +365,8 @@ check($inner->status === 200 && $outer->status === 409 && json_decode($wpdb->row
 
 echo "\nstopping\n";
 check($status() === 'declined' && $still() && $js('rel-9')['status'] === 404, 'the script is gone from every page, and the published Header stays');
+check($js('rel-9')['headers']['Cache-Control'] === 'no-store' && $public() === [], 'its address answers nothing that may be kept, and there is no other address');
+$loses('after stopping');
 check(array_diff_key($wpdb->rows, [ROW => 1]) === array_diff_key($rows, [ROW => 1]), 'no template, version or condition changed');
 $wpdb->failWrites = true;
 check($decide('approved')->status === 500 && $status() === 'declined', 'a decision that is not stored is reported');

@@ -11,7 +11,7 @@ Backend root: `wp-content/plugins/qsd-platform/src/Modules/StudioHost/Connection
 - `Connections.php` — whether a capability is in use. Everything that offers, publishes, writes or serves it asks here.
 - `Http/StudioConnectionController.php` (one level up) — `GET studio/connections` for a platform manager; `PUT studio/connections/{id}` also needs `manage_options`, the rule for provider secrets.
 - `app/modules/studio-host/js/studio-connections.js` — QSD's native dialog and the **Connections** button under the Studio. No styles, and nothing inside what WEX draws.
-- [Website Delivery](website-delivery.md) owns the checked copy of the script (`WebsiteRelease`) and the pages that load it.
+- [Website Delivery](website-delivery.md) owns the checked copy of the script (`WebsiteRelease`, `WebsiteScripts`) and the pages that load it.
 
 ## When it is in use
 
@@ -21,6 +21,10 @@ All of these, checked on the server each time:
 2. The release in use names the script QSD knows, and QSD's copy has the digest of the release's manifest.
 
 Then `websiteDraws` has `scroll`, a Publish that needs the script is accepted (otherwise 409, nothing stored), pages that show a part load it once, and its address answers. If either ends, the Header still shows and stands still, and no record changes.
+
+That address is the only one: the copy is in the database, never in the uploads directory. It is sent `private, no-store`, so each page load asks again. A page already open keeps running the script until it is left or loaded again. A copy that a browser or proxy took before 1 January 2027 was marked as good for a year, but no page names it once the approval ends.
+
+The script is trusted code of this website, not a sandbox: the dialog says so. The digest proves whose it is, not what it does.
 
 ## Asking
 
@@ -32,7 +36,7 @@ Then `websiteDraws` has `scroll`, a Publish that needs the script is accepted (o
 
 ## Adding a capability
 
-Add it to `Capability::KNOWN`, teach `WebsiteRelease` its file, and make its consumer ask `Connections`. Only for an accepted WEX contract. Menus, `website()` and storage were connected before this and are not asked for.
+Add it to `Capability::KNOWN`, teach `WebsiteRelease` its file, keep that file in `WebsiteScripts`, and make its consumer ask `Connections`. Only for an accepted WEX contract. Menus, `website()` and storage were connected before this and are not asked for.
 
 ## Tests
 

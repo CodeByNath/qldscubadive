@@ -37,6 +37,8 @@ final class WebsiteDiagnostic
                 'release'         => (new WebsiteRelease())->current()['releaseId'] ?? null,
                 'drawsMenus'      => (new WebsiteRelease())->drawsMenus(),
                 'scriptCopied'    => (new WebsiteRelease())->script() !== null,
+                // Any here could be loaded without an approval.
+                'publicScripts'   => count((new WebsiteFiles())->publicScripts()),
                 'connections'     => array_map(static fn(array $one): array => ['id' => $one['id'], 'status' => $one['status']], (new Connections())->all()),
                 'places'          => (new WebsitePlaces())->all(),
             ];

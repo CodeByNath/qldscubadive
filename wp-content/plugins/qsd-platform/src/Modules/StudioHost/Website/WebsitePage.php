@@ -38,6 +38,8 @@ final class WebsitePage
     private const FILE     = 'qsd_website_file';
     private const BEFORE   = ['header' => '<p>Header: none shown</p>', 'footer' => '<p>Footer: none shown</p>'];
     private const FOREVER  = 'public, max-age=31536000, immutable';
+    /** A script needs an approval that can end, so nobody may keep an answer: each use asks again. */
+    private const NEVER    = 'private, no-store';
     private const TYPES    = ['css' => 'text/css; charset=utf-8', 'woff2' => 'font/woff2', 'woff' => 'font/woff', 'js' => 'text/javascript; charset=utf-8'];
     /** A Header that moves with scrolling needs more than two windows of page. */
     private const LINES    = 120;
@@ -54,7 +56,7 @@ final class WebsitePage
     public function __construct(
         StudioRecordStore $store = new StudioRecordStore(),
         private WebsiteFiles $files = new WebsiteFiles(),
-        WebsiteRelease $release = new WebsiteRelease(),
+        private WebsiteRelease $release = new WebsiteRelease(),
         ?\Closure $isStaging = null,
         WebsitePlaces $places = new WebsitePlaces(),
         private Connections $connections = new Connections()
@@ -84,6 +86,7 @@ final class WebsitePage
             flush_rewrite_rules(false);
             update_option(self::RULES_OPTION, self::RULES, false);
         }
+        $this->release->withdrawPublicScripts();
     }
 
     public function serve(\WP $wp): void
@@ -117,9 +120,11 @@ final class WebsitePage
             ];
         }
 
+        $extension = pathinfo($file, PATHINFO_EXTENSION);
+
         return [
             'status'  => 200,
-            'headers' => ['Content-Type' => self::TYPES[pathinfo($file, PATHINFO_EXTENSION)], 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => self::FOREVER],
+            'headers' => ['Content-Type' => self::TYPES[$extension], 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => $extension === 'js' ? self::NEVER : self::FOREVER],
             'body'    => $contents,
         ];
     }

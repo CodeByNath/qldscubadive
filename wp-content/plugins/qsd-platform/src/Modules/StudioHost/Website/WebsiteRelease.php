@@ -21,14 +21,17 @@ use QSD\Platform\Modules\StudioHost\StudioStagingPointer;
  *
  * Of the `scripts` a release names (WEX ADR 0057) only the one QSD knows is
  * copied. Any other is remembered by name, never fetched. A copy made before QSD
- * kept scripts, or whose script is damaged, is completed in the same way. Whether
- * a copied script is used is not decided here but by `Connections`.
+ * kept scripts, or whose script is damaged, is completed in the same way. Scripts
+ * are kept apart from the other files, where no web server serves them
+ * (`WebsiteScripts`). Whether one is used is decided by `Connections`.
  */
 final class WebsiteRelease
 {
     public const OPTION   = 'qsd_website_release';
     /** The first published pointer whose release has CSS for menus (WEX ADR 0055). `website.json` does not tell. */
     private const MENUS_FROM = 524;
+    /** Set once the scripts that an earlier QSD kept in the public files are gone. */
+    private const MOVED    = 'qsd_website_scripts_moved';
     private const FILE     = 'website.json';
     private const CONTRACT = 'wex-website@1';
     private const PAUSE    = 'qsd_website_release_pause';
@@ -48,7 +51,8 @@ final class WebsiteRelease
         private WebsiteFiles $files = new WebsiteFiles(),
         private StudioRecordStore $store = new StudioRecordStore(),
         ?\Closure $fetch = null,
-        private WebsiteCache $cache = new WebsiteCache()
+        private WebsiteCache $cache = new WebsiteCache(),
+        private WebsiteScripts $scripts = new WebsiteScripts()
     ) {
         $this->fetch = $fetch ?? self::download(...);
     }
@@ -111,10 +115,34 @@ final class WebsiteRelease
     /** A copied script, or null when there is none or it is not what its release's manifest says. */
     public function scriptFile(string $releaseId, string $path): ?string
     {
-        $digest   = $this->current()['kept'][$releaseId][$path] ?? null;
-        $contents = $digest === null ? null : $this->files->releaseFile($releaseId, $path);
+        $digest = $this->current()['kept'][$releaseId][$path] ?? null;
 
-        return $contents !== null && hash_equals($digest, self::digest($contents)) ? $contents : null;
+        return $digest === null ? null : $this->scripts->read($digest);
+    }
+
+    /**
+     * Removes the scripts that an earlier QSD kept in the public files, where a
+     * visitor could get them without an approval. Asked on each request, does its
+     * work once. The next Studio page load copies the script again.
+     */
+    public function withdrawPublicScripts(): void
+    {
+        if (get_option(self::MOVED) !== '1') {
+            $this->removePublicScripts();
+        }
+    }
+
+    /** Never throws; what could not be removed is tried again. */
+    private function removePublicScripts(): void
+    {
+        try {
+            if ($this->files->removePublicScripts()) {
+                $this->cache->clear();
+            }
+            update_option(self::MOVED, '1', true);
+        } catch (\Throwable $problem) {
+            error_log("QSD website: {$problem->getMessage()}");
+        }
     }
 
     /** Whether QSD has looked for scripts in the release in use, and it has the one QSD knows. */
@@ -140,6 +168,8 @@ final class WebsiteRelease
      */
     public function follow(array $release, \Closure $address): void
     {
+        // Here also after the first time: a rollback to an earlier QSD puts them back.
+        $this->removePublicScripts();
         if (!isset($release['files'][self::FILE])) {
             return;
         }
@@ -191,13 +221,16 @@ final class WebsiteRelease
     /** @param array<string, string> $scripts contents by path, all already checked */
     private function remember(array $state, array $scripts): void
     {
-        $id = $state['releaseId'];
-        foreach ($scripts as $path => $contents) {
-            $this->files->keepScript($id, $path, $contents);
-        }
+        $id     = $state['releaseId'];
+        $before = $state['kept'] ?? [];
+        $kept   = array_map($this->scripts->keep(...), $scripts);
         unset($state['scripts'], $state['kept'][$id]);
-        $state['kept'] = array_slice([...($state['kept'] ?? []), $id => array_map(self::digest(...), $scripts)], -self::KEPT);
+        $state['kept'] = array_slice([...($state['kept'] ?? []), $id => $kept], -self::KEPT);
         update_option(self::OPTION, wp_json_encode($state), false);
+        $digests = static fn(array $kept): array => array_merge(...array_map(array_values(...), array_values($kept)));
+        foreach (array_diff($digests($before), $digests($state['kept'])) as $unused) {
+            $this->scripts->remove($unused);
+        }
         $this->cache->clear();
     }
 
@@ -212,11 +245,6 @@ final class WebsiteRelease
         }
 
         return $scripts;
-    }
-
-    private static function digest(string $contents): string
-    {
-        return 'sha384-' . base64_encode(hash('sha384', $contents, true));
     }
 
     /** @return array{parts: string[], foundations: string[], styles: string[], devices: array<string, string>, scripts: string[], unknown: string[]} */
@@ -256,14 +284,14 @@ final class WebsiteRelease
         ];
     }
 
+    /** By what is stored alone: that the script in use is damaged or not approved now is no reason to take a release without one. */
     private function assertDrawsWhatIsStored(array $website): void
     {
-        $losesScript = $website['scripts'] === [] && $this->script() !== null;
         foreach ($this->store->websiteKeys() as $key) {
             $version = $this->store->published($key)['version'];
             $made    = $version === null ? null : json_decode($version, false, 300);
             $schema  = $made?->schema;
-            if ($losesScript && $schema === WebsiteVersion::PART && WebsiteVersion::needsScript($made)) {
+            if ($website['scripts'] === [] && $schema === WebsiteVersion::PART && WebsiteVersion::needsScript($made)) {
                 throw new \RuntimeException('it has no script for a stored template that needs it');
             }
             if ($schema !== null && !in_array($schema, [...$website['parts'], ...$website['foundations']], true)) {
@@ -307,7 +335,7 @@ final class WebsiteRelease
         $files   = [];
         foreach ($addresses as $path => $url) {
             $contents = $fetched[$url] ?? throw new \RuntimeException("{$path} could not be fetched");
-            if (!hash_equals($release['files'][$path], self::digest($contents))) {
+            if (!hash_equals($release['files'][$path], WebsiteScripts::digest($contents))) {
                 throw new \RuntimeException("{$path} is not what the manifest says");
             }
             $files[$path] = $contents;

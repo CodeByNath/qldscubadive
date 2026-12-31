@@ -6,8 +6,10 @@ namespace QSD\Platform\Modules\StudioHost\Website;
  * WebsiteFiles — the website's own files, under `uploads/qsd-website/`: checked
  * copies of WEX releases, and the CSS written from published versions, each
  * named by its digest. Files are complete before they get their name and are
- * never changed or removed, so an address can be cached for good. Only a script
- * that is missing or damaged is put back, with the contents its release has.
+ * never changed or removed, so an address can be cached for good.
+ *
+ * The web server can serve anything here without asking QSD, so a script, which
+ * needs an approval, is never kept here but in `WebsiteScripts`.
  */
 final class WebsiteFiles
 {
@@ -55,12 +57,50 @@ final class WebsiteFiles
         }
     }
 
-    /** Adds a release's script, already checked, to the copy that is there. */
-    public function keepScript(string $releaseId, string $path, string $contents): void
+    /**
+     * The scripts that QSD once kept beside a release's CSS, and unfinished copies
+     * of them. A release's own files have neither `.js` nor a leading dot.
+     *
+     * @return string[] full paths
+     */
+    public function publicScripts(): array
     {
-        if ($this->releaseFile($releaseId, $path) !== $contents) {
-            $this->write(dirname($this->root() . "/releases/{$releaseId}/{$path}"), basename($path), $contents);
+        $found = [];
+        foreach ($this->names($this->root() . '/releases') as $release) {
+            $assets = $this->root() . "/releases/{$release}/assets";
+            foreach ($release[0] === '.' ? [] : $this->names($assets) as $name) {
+                if ($name[0] === '.' || str_ends_with($name, '.js')) {
+                    $found[] = "{$assets}/{$name}";
+                }
+            }
         }
+
+        return $found;
+    }
+
+    /** @return bool whether there were any */
+    public function removePublicScripts(): bool
+    {
+        $found = $this->publicScripts();
+        foreach ($found as $file) {
+            // Another request may have removed it first.
+            if (!@unlink($file) && is_file($file)) {
+                throw new \RuntimeException('a script in the public files could not be removed');
+            }
+        }
+
+        return $found !== [];
+    }
+
+    /** @return string[] what a directory holds, nothing when there is none */
+    private function names(string $directory): array
+    {
+        if (!is_dir($directory)) {
+            return [];
+        }
+        $names = scandir($directory);
+
+        return $names === false ? throw new \RuntimeException('a directory of website files could not be read') : array_diff($names, ['.', '..']);
     }
 
     private function read(string $path): ?string

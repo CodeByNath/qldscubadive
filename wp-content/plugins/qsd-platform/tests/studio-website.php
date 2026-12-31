@@ -10,6 +10,7 @@ function wp_json_encode(mixed $value): string { return (string) json_encode($val
 $__options = [];
 function get_option(string $name, mixed $default = false): mixed { return $GLOBALS['__options'][$name] ?? $default; }
 function update_option(string $name, mixed $value): bool { $GLOBALS['__options'][$name] = $value; return true; }
+function delete_option(string $name): bool { unset($GLOBALS['__options'][$name]); return true; }
 $__transients = [];
 function get_transient(string $name): mixed { return $GLOBALS['__transients'][$name] ?? false; }
 function set_transient(string $name, mixed $value): bool { $GLOBALS['__transients'][$name] = $value; return true; }
