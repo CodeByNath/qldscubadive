@@ -49,4 +49,11 @@ Builder completes one package, records candidate/staging SHA, tests, runtime lim
 
 **Still separate and unassigned:** the Studio shows no message when Save or Publish fails (WEX), and QSD does not load the `scripts` that WEX's `website.json` lists.
 
-Next action: Reviewer reviews the candidate. The Owner's own Publish on staging is the remaining live proof.
+## Builder addendum: the Owner's Publish on staging (31 December 2026)
+
+- After the deployment the Owner pressed Publish. The Studio answered: "Saved, but not published. This website cannot show a Header that stays on screen yet. It has to be updated first." So by the Studio's message, Save with hover text now works on staging; Publish does not yet. The public Header is still the earlier version.
+- **A different cause, not the validator.** The Studio stops before it sends the Publish. The Header has `scroll-stay`, `scroll-shrink`, `scroll-bottom` and `scroll-hide` on, and WEX's `publishTemplate()` needs `'scroll'` in `templateAdapter.websiteDraws` (WEX ADR 0057). QSD offers `['menus']` only. A full screen menu needs the same (ADR 0058).
+- **What it would take, in QSD only:** keep a digest-checked copy of the release's `website.json` `scripts`, load it from QSD's own site where the Header is shown and on the test page, and only then offer `'scroll'`. Contract: WEX `docs/integration/qsd-website-delivery.md`, section 6.
+- **Not started:** this assignment excludes loading that script. The Builder has asked the Owner; there is no authorisation yet.
+
+Next action: Reviewer reviews the hover-text candidate, and the Owner decides whether website scroll-script support is assigned. The Header cannot be published as designed until it is.
