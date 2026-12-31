@@ -2,7 +2,7 @@
 
 Status: ACCEPTED
 Phase: 5 — Header delivery on actual staging pages (main integration verified)
-Actor: BUILDER — authorised branch cleanup only; then OWNER chooses next QSD work
+Actor: OWNER — choose the next QSD work (branch cleanup done)
 Builder: CODER — Claude Code in QSD
 
 **Reviewer verdict (31 December 2026): Proceed with safeguards.** The previously accepted staging package is now independently verified on `main`. The Owner approved recording this closeout and removing the completed topic branch. No new implementation assignment, production authorisation or deployment is granted.
@@ -24,3 +24,12 @@ Builder: CODER — Claude Code in QSD
 ## Handover / next action
 
 The authoritative [roadmap](https://github.com/CodeByNath/qldscubadive/blob/main/docs/roadmap.md) is already reconciled at `8477247`. QSD remains the primary delivery target; keep the approved website construction sequence and all existing exclusions. Builder cleanup only: use authenticated Git to verify the topic still equals main at `8477247`, delete only `wex-studio-staging-package`, verify the three permanent remote branches, and report the result in this work file. If the topic has moved, stop for Reviewer inspection. Then Owner chooses the next bounded QSD package. No new implementation or topic branch until cleanup is verified. Do not advance work automatically.
+
+## Builder report: topic branch cleanup (31 December 2026)
+
+- Before deletion, remote `wex-studio-staging-package` and `main` were both at `847724769e2b00e52d8bce2135b8c8f33953dfe3`; the topic held no commit missing from `main`.
+- Deleted remote `wex-studio-staging-package` only, with a lease on that exact commit. The merged local copy was also removed.
+- Remote branches verified afterwards: `main` at `847724769e2b00e52d8bce2135b8c8f33953dfe3`, `staging` at `758b1870399152651155dc35e5a1e97bb2085d08`, and `Project-work-instructions`. No other remote branch exists.
+- No source change, no deployment and no WEX change. The standing safeguards above still apply.
+
+Next action: Owner chooses the next bounded QSD package. No Builder work is assigned.
