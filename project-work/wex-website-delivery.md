@@ -1,48 +1,25 @@
-# QSD Website Delivery — Display Conditions, then menus
+# QSD Website Delivery — actual website Display Conditions
 
-Status: AWAITING REVIEWER REVIEW
-Phase: 4 — Complete Header delivery on staging, Display Conditions then menus
-Actor: REVIEWER; the Owner may publish the new Header now
+Status: BUILDER ACTION REQUIRED
+Phase: 5 — Header delivery on actual staging pages
+Actor: BUILDER:CODER
 Builder: CODER — Claude Code in QSD
 
-Owner approved the final WEX/QSD direction and safeguards, 28 December 2026. This is one bounded package, not authority to change the nine-step sequence. Read QSD main roadmap and [architecture standards](https://github.com/CodeByNath/qldscubadive/blob/main/docs/architecture/platform-architecture-standards-v1.md); read Studio Host/Website Delivery Code Maps on the exact staging topic. WEX is independent; QSD owns business data, identities and lifecycle. Services are locked.
+**Reviewer verdict (31 December 2026): Proceed with safeguards.** Owner explicitly requests the next QSD-only connection, independently of ongoing WEX work. Phase 4's isolated test delivery is demonstrated: staging `78a331ade28bdfaf19abbd1d3528c47b125f0fac`, [CI/deploy 52211735538](https://github.com/CodeByNath/qldscubadive/actions/runs/52211735538) verified successful, and Reviewer observed menu-bearing Header and BOOK NOW on signed-out `/website-test/`. Code limits rendering to that route. Private rules, full responsive/Foundation/rollback runtime acceptance remain unverified and carry forward, not waived. [Previous phase and all evidence](https://github.com/CodeByNath/qldscubadive/blob/a12ac4170abaa86dfd21e04e057ff7583a341de8/project-work/wex-website-delivery.md). Project History 001 is immutable.
 
-## Assignment
+## One bounded assignment
 
-1. Reuse `wex-studio-staging-package` at `99b1eafcbc81b8ac4bce9aa80c70b57a5e9b4ade` (also staging; [CI/deploy 52078488541](https://github.com/CodeByNath/qldscubadive/actions/runs/52078488541) passed; not on main). Read [WEX brief](https://github.com/CodeByNath/WEXdesigns/blob/181a3d7a8f1be1158f26c7f325f4e2fcb4b3ef2f/docs/integration/qsd-brief-conditions-and-menus.md), its contracts and fixtures pinned at `2c34f75a65bcffcd5b268443a19bb5bc16b638ed` (pointer 525).
-2. Implement Display Conditions first: storage/atomic deletion, overview, typed places/search and conditions adapter, deterministic Header/Footer resolution on the isolated test page and cache invalidation. Use stable authoritative identities; validate shape, permission and nonce. Advertise each capability only after its complete contract works.
-3. Implement menus second: exact closed version validation and shared fixtures, checked writer and compatible release CSS/fonts, then advertise `websiteDraws: ['menus']`. No script, shortcode, PHP or invented presentation. Preserve current site Header/Footer, staging route only.
-4. Test with isolated records (not Owner content): all contract rows, rejected inputs, concurrent writes, deletion, signed-out route refusal, responsive and keyboard/menu behaviour; actual devices/browsers where available. Run `npm test` and `npm run docs:check`; report untested cases. Preserve revision, atomic artifact binding, site isolation, recovery and lifecycle. Editor-observed stale-write rejection is a separate pre-commercial safeguard, not licence to widen this package.
-5. Provide one final report per brief, with exact candidate SHA, CI/staging deployment evidence and runtime findings separated. Owner publishes the new real Header and Foundation; verify save/draft isolation, published reload, responsive parity, overrides, security headers, slot-off fallback. Actual site cutover remains separately authorised. Reconcile the main roadmap/architecture documentation with topic history without losing either before future reviewed main integration.
+Reuse existing `wex-studio-staging-package` (starting head `fe8eac395c5a0f3f7413eef04a64821dd0434c5d`). Read main authority and updated roadmap (`7dc14136f0ba5b58220e070cdc02d895d01fa8b4`); reconcile the handover without dropping topic detail. Read topic Display Conditions, Website Delivery and Studio Host Code Maps. Inspect actual theme/request integration before choosing hooks.
 
-Footer WEX work proceeds independently. Plan typed data contract during Steps 2–4, but no managed Pages, data repeaters, full kit, generic plugin extraction, production, wider deployment, change to Services or WEX repository changes in this package.
+- Connect actual public request context to existing `WebsitePlaces`, `WebsiteConditions`, published record/artifact selection and checked writer/release CSS/fonts. One reusable integration, no hardcoded template IDs, pages, rules or duplicated resolver. Preserve exact existing include/exclude and specificity behaviour; do not silently settle the outstanding precedence question.
+- Header only for actual pages; structure the same connection for future slots, not their implementation. After one site connection, WEX sets or reassigns rules and publishes through existing contracts with no site-side coding.
+- Reversible staging-only activation; replace existing Header only after successful eligible matching/rendering. No duplicate Header; fallback to existing one when unmatched, excluded, unpublished or invalid. Keep test-only legacy fallback out of actual-page selection. Preserve existing body/footer, interactions, other routes, and `/website-test/`.
+- Preserve permissions, private/preview/API/admin isolation, stable page/template IDs, settled Active business eligibility, existing transactions and artifact validation. Invalidate affected public caches on conditions changes, publish/removal, Foundation/release changes and on activation/rollback where output changes. Preserve fail-closed safety and existing retry boundary.
 
-## Prior evidence (27 December)
+## Hard exclusions — WEX unaffected
 
-The existing fixed `header` test slot and `website()` adapters were deployed at the exact base above; release 518 checks confirmed CSS/fonts, signed-out refusal and isolated slot toggling. Real WEX simple Header proof at pointer 520 is reported by WEX; new pointer 525 menu Header is not yet proven here. Preserve prior reports at the previous coordination commit `b8ada19a30d7b5f798dd7a57799ffbb78b1d0caf`. No inference of production readiness.
+QSD only. No WEX repo writes, new release dependency, changes to release/pointer mechanism, interface/schema/REST response changes, WEX design/CSS/menu changes, invented visual overrides, new plugin or parallel publishing/identity systems. Preserve all Owner records and the current Studio/Station. No Footer delivery cutover, future template types, Services changes, production, widened deploy scope or unrelated roadmap steps. If an essential shared contract is incompatible, report and stop that change; do not block independent WEX design.
 
-## Builder report (28 December)
+## Evidence and handoff
 
-**Candidate:** `78a331ade28bdfaf19abbd1d3528c47b125f0fac` on `wex-studio-staging-package` and `staging`; [CI and staging deploy 52211735538](https://github.com/CodeByNath/qldscubadive/actions/runs/52211735538) passed. It includes `main` `13dca427` by merge; both roadmap histories are kept. Not on `main`, not in production. Website CSS: pointer 525. PHP and WordPress versions are in that run's summary.
-
-**Built:** conditions storage deleted with the template, overview, places, search, Header and Footer choice, cache clearing, the test page's setting for which page it stands for, a `footer` slot (off), the menu check, `websiteDraws: ['menus']` from pointer 524. Code Map: `docs/code-map/display-conditions.md`.
-
-**CI:** `npm test` and `docs:check`. WEX's version file: 98 of 98 checks. Conditions table and order: 104 of 104. Refusals, failed writes and access: `tests/studio-conditions.php`.
-
-**Local WordPress 7.2 and MariaDB, WEX's real Studio (pointer 525):** all seven table rows with real pages; 12 saves at once; a delete against 6 saves; the real Header published through the Studio over the former "Test 1", which stayed public until then.
-
-**Staging, own records, removed after; a snapshot of the Owner's records was identical:** all seven rows, with the one post in place of page 42 as staging has no pages; 8 saves at once; refusals 400 and 409; footer on and off; slot off; every new address 401 signed out. The real Header under a test id: HTML the same bytes as locally, no script or inline style, security headers unchanged.
-
-**Menus on staging, signed out, Playwright's Chromium, Firefox and WebKit at 1440, 900 and 390 px:** pointing (desktop), click or tap, one open at a time, Escape, click outside, Tab, Enter, Space, menu under the bar at the bar's width, entries opening in place: all pass.
-
-**Not run:** a real iPhone or Android phone; the Safari and Firefox applications themselves; staging with the Owner's Foundation published (none is stored); page rows on staging.
-
-**Theme or plugin CSS and HTML filters on the test page:** none; it is its own document. The browser's 8 px body margin shows around it. Firefox reports its own favicon request as blocked.
-
-**Question for WEX (open; the Owner passes it on):** contract section 3, step 3, rank 2 puts "a direct one before `-child` and `-any-child`" for a chosen item. Rank 3 is "the same without an `item`". (a) Does that order hold in rank 3 too? Example: template A includes `post-in-category` and B includes `post-in-category-child`, neither with an item, and a post is in both sorts. (b) Are `-child` and `-any-child` equal in rank 2? ADR 0053, rule 8, names no such order. QSD now: (a) equal, last saved wins; (b) equal, last saved wins. QSD suggests confirming both, and changes nothing until WEX answers. Also: `website.json` does not say whether a release draws menus.
-
-**Service adapter audit (28 December): ownership preserved.** Local WordPress and database: 17 queries, all reads; posts, terms, metadata and options identical before and after. Bin records not offered; only an active Service is a page; WordPress numbers and category IDs refused as Service ids; signed out 401. No Service, Category, Platform Identifier or Admin frontend file differs from `main`. For the Reviewer: the Service domain has no reader for other modules, so `ServiceContent` reads the stored status and Platform ID with the domain's own keys and rule.
-
-**Project History:** Owner approved; `docs/project-history/001-studio-display-conditions-and-menus.md` at topic commit `fe8eac395c5a0f3f7413eef04a64821dd0434c5d`. Documents only, `docs:check` passed; not deployed, so staging stays at the candidate. Final runtime acceptance is pending.
-
-**Next:** Owner publishes the Header; Reviewer audits. No later roadmap step was started.
+Test actual public staging pages: Entire Site, exact page, exclusions, precedence, multiple Headers, draft invisibility, reassignment/removal/cache, invalid artifact fallback, rollback and no duplicates; signed-out responsive menus, CSS/fonts/Foundation compatibility, and Studio/Station/test-route regressions. Use isolated records; never overwrite Owner templates or Foundation. Full `npm test`, `npm run docs:check`; report unavailable cases. Update affected Code Maps and existing roadmap, push topic, verify exact SHA, and record CI and staging/runtime evidence separately under this same work file. Review before final acceptance; only the existing guarded staging deployment is authorised, never production.
