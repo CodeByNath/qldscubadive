@@ -20,6 +20,7 @@
     "contract:service-home-connections": "tsx scripts/service-home-connections-contract.ts",
     "contract:settings-station": "tsx scripts/settings-station-contract.ts",
     "contract:station-tabset": "tsx scripts/station-tabset-contract.ts",
+    "contract:studio-connections": "node scripts/studio-connections-contract.mjs",
     "contract:studio-host-adapters": "node scripts/studio-host-adapters-contract.mjs",
     "contract:supported-action-footer": "tsx scripts/supported-action-footer-contract.ts",
     "regression:category-create": "node scripts/category-create-regression.mjs",

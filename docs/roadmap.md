@@ -219,6 +219,18 @@ Code Map: [Website Delivery](code-map/website-delivery.md#the-websites-own-pages
 - **Not built:** the Footer on the website's own pages, and adapters for other themes.
 - **Still open:** the precedence question for WEX above; the order is unchanged.
 
+### Connections and the moving Header (Owner package, 31 December 2026)
+
+Code Map: [Studio Connections](code-map/studio-connections.md). Authority: [Architecture Standards §9](architecture/platform-architecture-standards-v1.md#9-wex-integration-boundary-owner-approved-28-december-2026).
+
+- **Built, for staging:** an administrator approves once, in the Studio, what a WEX release may do on this website. The first is WEX's script for a Header that stays on screen, shrinks, moves down or hides, and for a full screen menu. Later design changes and compatible releases need neither QSD code nor a new approval.
+- **Until it is approved** such a Header can be saved but not published, as before. Everything else is unchanged.
+- **The script** is part of QSD's checked copy of the release. The copy already on staging gets it when a manager next opens the Studio.
+- **To stop it:** Connections, *Stop using it*. The Header then stands still; no record changes. A QSD from before this ignores the approval and shows the Header standing still too.
+- **Seen in a local WordPress 7.2 with WEX release 537:** the Studio's own Publish refused, approved in the open editor, then accepted; every movement and menu in Chrome at three widths. Not run: Safari, Firefox, a real phone.
+- **For WEX, for the Owner to pass on:** the Studio's notice "Saved, but not published" stays after a later Publish succeeds, until it is closed.
+- **Known:** the Connections button stands under the Studio, so its page is one button (22 pixels) taller than the window. A place inside the Studio needs WEX.
+
 ### Foundation profile version 2 (QSD Builder, 27 December 2026)
 
 **Status:** accepted and on `staging` at `66a7fb01d1ba5da8b569e1bafb4786555f4537ca` (run 52041800282). QSD accepts versions 1 and 2 and checks only the shape of `settings`. Version 1 over a stored version 2 is refused with status 409, separately for the saved and published copies, and changes nothing. The limit stays 256 KiB a record. Once a version 2 record is stored, QSD must not go back to a release before this one: that release would answer 500 for the profile, though the stored record would stay intact. Tests: `tests/studio-foundation-profile.php`, with WEX's shared fixtures copied unchanged. The assignment follows.

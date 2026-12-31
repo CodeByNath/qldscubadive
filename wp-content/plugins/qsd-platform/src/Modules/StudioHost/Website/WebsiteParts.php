@@ -2,11 +2,13 @@
 
 namespace QSD\Platform\Modules\StudioHost\Website;
 
+use QSD\Platform\Modules\StudioHost\Connections\Connections;
 use QSD\Platform\Modules\StudioHost\StudioRecordStore;
 
 /**
  * WebsiteParts — the published template that a slot shows on one page of the
- * website, and that template written as HTML with its styles. The test page
+ * website, and that template written as HTML with its styles and, while it is
+ * approved, WEX's script. The test page
  * (`WebsitePage`) and the website's own pages (`WebsiteSite`) both ask here, so
  * a rule means the same on each.
  */
@@ -18,7 +20,8 @@ final class WebsiteParts
         private StudioRecordStore $store = new StudioRecordStore(),
         private WebsiteFiles $files = new WebsiteFiles(),
         private WebsiteRelease $release = new WebsiteRelease(),
-        private WebsitePlaces $places = new WebsitePlaces()
+        private WebsitePlaces $places = new WebsitePlaces(),
+        private Connections $connections = new Connections()
     ) {}
 
     /**
@@ -52,7 +55,7 @@ final class WebsiteParts
      * Checked again before it is written; throws when it cannot be shown.
      *
      * @param array{id: string, record: string, version: string} $chosen
-     * @return array{html: string, styles: string[], hosts: string[]}
+     * @return array{html: string, styles: string[], scripts: string[], hosts: string[]} `scripts` is empty while the script may not be used; the part then stands still
      */
     public function written(array $chosen): array
     {
@@ -63,16 +66,24 @@ final class WebsiteParts
         }
         $written = WebsiteWriter::part($part, $release['devices']);
         $at      = (string) parse_url(home_url('/'), PHP_URL_PATH) . self::FILES_AT;
+        $script  = $this->connections->script();
         $css     = array_filter([$this->foundation($release), $written['css']], static fn(string $css): bool => $css !== '');
 
         return [
-            'html'   => $written['html'],
-            'styles' => [
+            'html'    => $written['html'],
+            'styles'  => [
                 ...array_map(static fn(string $style): string => "{$at}/release/{$release['releaseId']}/{$style}", $release['styles']),
-                ...array_map(fn(string $css): string => "{$at}/css/{$this->files->keepCss($css)}.css", array_values($css)),
+                ...array_map($this->keptCss(...), array_values($css)),
             ],
-            'hosts'  => WebsiteWriter::pictureHosts($part->root),
+            'scripts' => $script === null ? [] : ["{$at}/release/{$release['releaseId']}/{$script}"],
+            'hosts'   => WebsiteWriter::pictureHosts($part->root),
         ];
+    }
+
+    /** Keeps CSS of QSD's own beside the parts'. @return string its address */
+    public function keptCss(string $css): string
+    {
+        return parse_url(home_url('/'), PHP_URL_PATH) . self::FILES_AT . "/css/{$this->files->keepCss($css)}.css";
     }
 
     /** The Foundation's CSS; empty when none is published for the website, so that WEX's own values show. */

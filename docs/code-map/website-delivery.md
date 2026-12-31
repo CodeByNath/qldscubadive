@@ -8,7 +8,7 @@ Backend root: `wp-content/plugins/qsd-platform/src/Modules/StudioHost/Website/`
 
 - `WebsiteVersion.php` — the closed check of `wex-website-part@1` and `wex-website-foundation@1`: tags, attributes, value shapes, limits, a menu's buttons and panels in pairs (WEX ADR 0055), and the digest of the exact record text it was made from.
 - `WebsiteWriter.php` — writes a checked version, byte for byte as WEX does.
-- `WebsiteRelease.php` — which WEX release the website draws with. When the Studio opens on a verified release that has a `website.json`, its CSS and fonts are copied and each digest is checked before the website changes to it. Any failure keeps the copy in use. It never goes back to a release it has left. `drawsMenus()` is true from staging pointer 524 on.
+- `WebsiteRelease.php` — which WEX release the website draws with. When the Studio opens on a verified release that has a `website.json`, its CSS, fonts and script are copied and each digest is checked before the website changes to it. A copy without its script is completed. Any failure keeps the copy in use. It never goes back to a release it has left. `drawsMenus()` is true from staging pointer 524 on.
 - `WebsiteFiles.php` — `uploads/qsd-website/`: release copies, and CSS named by its digest. Nothing is changed or removed.
 - `WebsiteParts.php` — which published template a slot shows on a page, and that template written out with its styles.
 - `WebsiteSite.php` — the website's own pages, below.
@@ -22,7 +22,7 @@ Backend root: `wp-content/plugins/qsd-platform/src/Modules/StudioHost/Website/`
 
 1. The adapter's `publish(record, made)` sends `{record, version}` as two texts.
 2. `StudioRecordController` checks both; the store keeps both or neither. A Publish without a version is refused with 409 where the slot has one.
-3. The page reads the published pair, checks it again, writes it, and links the release's styles, the Foundation's CSS and the part's CSS.
+3. The page reads the published pair, checks it again, writes it, and links the release's styles, the Foundation's CSS and the part's CSS, and loads WEX's script while [approved](studio-connections.md).
 
 When anything is missing or wrong, the slot shows what it had before and the reason goes to the PHP error log.
 
@@ -37,15 +37,15 @@ When anything is missing or wrong, the slot shows what it had before and the rea
 
 ## When the Studio sends versions
 
-Both adapters offer `website()` (from `GET studio/website`) only while `WebsiteRelease::matches()` says that the website draws with exactly the release the Studio runs. After a failed copy or a Studio rollback it is not offered, and a slot that has a version refuses Publish with 409 until they match again.
+Both adapters offer `website()` (from `GET studio/website`) only while `WebsiteRelease::matches()` says that the website draws with exactly the release the Studio runs. Otherwise a slot that has a version refuses Publish with 409.
 
-`websiteDraws: ['menus']` is offered with it only while that release can draw menus; without it the Studio does not publish a template with a menu.
+`websiteDraws` is offered with it: `menus` while that release can draw menus, `scroll` while its script is in use. Without them the Studio refuses what needs them.
 
 Which template a slot shows: [Display Conditions](display-conditions.md).
 
 ## Boundaries
 
-No record has a public address. Both slots are off by default. A menu needs no script; nothing may filter the written HTML or add CSS over WEX's. QSD never reads a template's choices to decide a look, and takes no HTML or CSS from a browser. Values that change by visitor or date are not built.
+No record has a public address. Both slots are off by default. Nothing may filter the written HTML or add CSS over WEX's. QSD never reads a template's choices to decide a look, and takes no HTML or CSS from a browser. Values that change by visitor or date are not built.
 
 ## Tests
 

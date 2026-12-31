@@ -2,12 +2,13 @@
 
 namespace QSD\Platform\Modules\StudioHost\Website;
 
+use QSD\Platform\Modules\StudioHost\Connections\Connections;
 use QSD\Platform\Modules\StudioHost\StudioRecordStore;
 use QSD\Platform\Modules\StudioHost\StudioStagingPointer;
 
 /**
  * WebsitePage — one separate test page on staging, `/website-test/`, with two
- * slots, `header` and `footer`. Also serves the CSS and fonts of published
+ * slots, `header` and `footer`. Also serves the CSS, fonts and script of published
  * templates, all from this site, to it and to the website's own pages
  * (`WebsiteSite`).
  *
@@ -22,8 +23,9 @@ use QSD\Platform\Modules\StudioHost\StudioStagingPointer;
  * is written. When anything is missing or wrong the slot shows what it had
  * before, the reason is logged, and the visitor sees no error.
  *
- * The page is its own document with no scripts and no inline CSS, so its
- * security headers allow this site's files and the pictures' hosts only.
+ * The page is its own document with no inline CSS and no script but WEX's, once
+ * that is approved (`Connections`), so its security headers allow this site's
+ * files and the pictures' hosts only. It is long enough to be scrolled.
  * Outside staging none of these addresses exist.
  */
 final class WebsitePage
@@ -36,7 +38,9 @@ final class WebsitePage
     private const FILE     = 'qsd_website_file';
     private const BEFORE   = ['header' => '<p>Header: none shown</p>', 'footer' => '<p>Footer: none shown</p>'];
     private const FOREVER  = 'public, max-age=31536000, immutable';
-    private const TYPES    = ['css' => 'text/css; charset=utf-8', 'woff2' => 'font/woff2', 'woff' => 'font/woff'];
+    private const TYPES    = ['css' => 'text/css; charset=utf-8', 'woff2' => 'font/woff2', 'woff' => 'font/woff', 'js' => 'text/javascript; charset=utf-8'];
+    /** A Header that moves with scrolling needs more than two windows of page. */
+    private const LINES    = 120;
 
     /** Bump when the rewrite rules change; triggers one flush on the next request. */
     private const RULES        = '1';
@@ -52,9 +56,10 @@ final class WebsitePage
         private WebsiteFiles $files = new WebsiteFiles(),
         WebsiteRelease $release = new WebsiteRelease(),
         ?\Closure $isStaging = null,
-        WebsitePlaces $places = new WebsitePlaces()
+        WebsitePlaces $places = new WebsitePlaces(),
+        private Connections $connections = new Connections()
     ) {
-        $this->parts     = new WebsiteParts($store, $files, $release, $places);
+        $this->parts     = new WebsiteParts($store, $files, $release, $places, $connections);
         $this->isStaging = $isStaging ?? static fn(): bool => (new StudioStagingPointer())->describeGate()['active'];
     }
 
@@ -125,6 +130,9 @@ final class WebsitePage
             if ($kind === 'css' && preg_match('/^([0-9a-f]{64})\.css\z/', $file, $found) === 1) {
                 return $this->files->css($found[1]);
             }
+            if ($kind === 'release' && preg_match('~^([a-z0-9]+(?:-[a-z0-9]+)*)/(assets/[A-Za-z0-9_-]+\.js)\z~', $file, $found) === 1) {
+                return $this->connections->scriptFile($found[1], $found[2]);
+            }
             // A copy only ever holds files that were checked; no name can leave it.
             if ($kind === 'release' && preg_match('~^([a-z0-9]+(?:-[a-z0-9]+)*)/((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:css|woff2?))\z~', $file, $found) === 1) {
                 return $this->files->releaseFile($found[1], $found[2]);
@@ -138,30 +146,35 @@ final class WebsitePage
 
     private function page(): array
     {
-        $shown  = self::BEFORE;
-        $styles = [];
-        $hosts  = [];
+        $shown   = self::BEFORE;
+        $styles  = [];
+        $scripts = [];
+        $hosts   = [];
         foreach (array_filter(array_keys(self::BEFORE), self::isOn(...)) as $slot) {
             try {
                 $part         = $this->part($slot);
                 $shown[$slot] = $part['html'];
                 $styles       = [...$styles, ...$part['styles']];
+                $scripts      = [...$scripts, ...$part['scripts']];
                 $hosts        = [...$hosts, ...$part['hosts']];
             } catch (\Throwable $problem) {
                 error_log('QSD website: ' . self::PATH . " shows no published {$slot}: {$problem->getMessage()}");
             }
         }
         // The release's and the Foundation's styles are the same for both slots.
-        $styles = array_unique($styles);
-        $hosts  = array_unique($hosts);
-        $links = implode('', array_map(static fn(string $style): string => "<link rel=\"stylesheet\" href=\"{$style}\">\n", $styles));
+        $styles  = array_unique($styles);
+        $scripts = array_unique($scripts);
+        $hosts   = array_unique($hosts);
+        $links = implode('', array_map(static fn(string $style): string => "<link rel=\"stylesheet\" href=\"{$style}\">\n", $styles))
+            . implode('', array_map(static fn(string $script): string => "<script src=\"{$script}\" defer></script>\n", $scripts));
+        $lines = implode('', array_map(static fn(int $line): string => "<p>Line {$line}</p>\n", range(1, self::LINES)));
         $allow = implode(' ', array_map(static fn(string $host): string => "https://{$host}", $hosts));
 
         return [
             'status'  => 200,
             'headers' => [
                 'Content-Type'            => 'text/html; charset=utf-8',
-                'Content-Security-Policy' => "default-src 'none'; style-src 'self'; font-src 'self'; img-src " . ($allow === '' ? "'none'" : $allow)
+                'Content-Security-Policy' => "default-src 'none'; style-src 'self'; " . ($scripts === [] ? '' : "script-src 'self'; ") . "font-src 'self'; img-src " . ($allow === '' ? "'none'" : $allow)
                     . "; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
                 'X-Content-Type-Options'  => 'nosniff',
                 'Referrer-Policy'         => 'strict-origin-when-cross-origin',
@@ -170,7 +183,7 @@ final class WebsitePage
             ],
             'body'    => "<!DOCTYPE html>\n<html lang=\"en-AU\">\n<head>\n<meta charset=\"utf-8\">\n"
                 . "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Website test</title>\n{$links}</head>\n"
-                . "<body>\n{$shown['header']}\n<main><p>This page is for testing the published header and footer.</p></main>\n{$shown['footer']}\n</body>\n</html>\n",
+                . "<body>\n{$shown['header']}\n<main><p>This page is for testing the published header and footer.</p>\n{$lines}</main>\n<div data-wex-website-footer>\n{$shown['footer']}\n</div>\n</body>\n</html>\n",
         ];
     }
 
@@ -186,7 +199,7 @@ final class WebsitePage
         return $this->parts->chosen($slot, self::standsFor(), $slot === 'header' ? 'header' : null);
     }
 
-    /** @return array{html: string, styles: string[], hosts: string[]} */
+    /** @return array{html: string, styles: string[], scripts: string[], hosts: string[]} */
     private function part(string $slot): array
     {
         return $this->parts->written($this->chosen($slot) ?? throw new \RuntimeException('nothing is published for it'));

@@ -6,6 +6,7 @@ use QSD\Platform\Core\PlatformAccess;
 use QSD\Platform\Modules\Account\Support\AccountMedia;
 use QSD\Platform\Modules\Account\Support\AccountRepository;
 use QSD\Platform\Modules\Account\Support\AccountSchema;
+use QSD\Platform\Modules\StudioHost\Connections\Connections;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteRelease;
 
 /**
@@ -40,7 +41,8 @@ class StudioAssetGateway
     public function __construct(
         ?callable $resolveLogoUrl = null,
         ?StudioReleaseLock $releaseLock = null,
-        private WebsiteRelease $websiteRelease = new WebsiteRelease()
+        private WebsiteRelease $websiteRelease = new WebsiteRelease(),
+        private Connections $connections = new Connections()
     ) {
         $this->resolveLogoUrl = $resolveLogoUrl === null
             ? static fn(): ?string => self::currentLogoUrlFromAccount()
@@ -73,7 +75,7 @@ class StudioAssetGateway
         $this->websiteRelease->follow($release, $this->releaseLock->assetUrl(...));
 
         $website = $this->websiteRelease->matches($release);
-        $this->outputRuntimeConfig($website, $website && $this->websiteRelease->drawsMenus());
+        $this->outputRuntimeConfig($website, $website && $this->websiteRelease->drawsMenus(), $website && $this->connections->script() !== null);
 
         foreach ($release['styles'] as $i => $file) {
             $handle = self::STYLE_HANDLE . '-' . $i;
@@ -121,8 +123,9 @@ class StudioAssetGateway
      *
      * @param bool $website whether the adapters offer `website()`, so that a Publish carries a website version
      * @param bool $menus whether a template with a menu may be published for the website
+     * @param bool $scroll whether one that needs WEX's script may be, which an administrator approves (`Connections`)
      */
-    private function outputRuntimeConfig(bool $website, bool $menus): void
+    private function outputRuntimeConfig(bool $website, bool $menus, bool $scroll): void
     {
         wp_register_script(self::CONFIG_HANDLE, false, [], null, true);
         wp_enqueue_script(self::CONFIG_HANDLE);
@@ -132,6 +135,7 @@ class StudioAssetGateway
             'nonce'   => wp_create_nonce('wp_rest'),
             'website' => $website,
             'menus'   => $menus,
+            'scroll'  => $scroll,
         ]);
 
         wp_add_inline_script(self::CONFIG_HANDLE, 'window.QSDStudioConfig = ' . $config . ';');
@@ -141,14 +145,16 @@ class StudioAssetGateway
 
     /**
      * Adds WEX's storage adapters and picture handlers to the options object
-     * above. Inline on the same handle, so it has run before the WEX entry
+     * above, then QSD's own Connections dialog. Inline on the same handle, so it has run before the WEX entry
      * script reads that object once.
      */
     private function outputHostAdapters(): void
     {
-        $script = file_get_contents(dirname(__DIR__, 3) . '/app/modules/studio-host/js/studio-host-adapters.js');
-        if ($script !== false) {
-            wp_add_inline_script(self::CONFIG_HANDLE, $script);
+        foreach (['studio-host-adapters', 'studio-connections'] as $name) {
+            $script = file_get_contents(dirname(__DIR__, 3) . "/app/modules/studio-host/js/{$name}.js");
+            if ($script !== false) {
+                wp_add_inline_script(self::CONFIG_HANDLE, $script);
+            }
         }
     }
 

@@ -26,6 +26,8 @@ final class WebsiteSite
     /** Another slot is added here, and by the theme in the same way. */
     private const SLOTS = ['header'];
 
+    private const TOOLBAR = ':root{--wex-website-top:var(--wp-admin--admin-bar--height)}@media (max-width:600px){:root{--wex-website-top:0px}}';
+
     /** @var \Closure(): bool */
     private \Closure $isStaging;
 
@@ -51,7 +53,8 @@ final class WebsiteSite
         if ($slots === [] || !($this->isStaging)()) {
             return $template;
         }
-        $styles = [];
+        $styles  = [];
+        $scripts = [];
         foreach ($slots as $slot) {
             try {
                 $address = $this->places->addressOf($GLOBALS['wp_query']);
@@ -59,8 +62,9 @@ final class WebsiteSite
                 if ($chosen === null) {
                     continue;
                 }
-                $part   = $this->parts->written($chosen);
-                $styles = [...$styles, ...$part['styles']];
+                $part    = $this->parts->written($chosen);
+                $styles  = [...$styles, ...$part['styles']];
+                $scripts = [...$scripts, ...$part['scripts']];
                 add_action("qsd_website_{$slot}", static function () use ($part): void {
                     echo $part['html'], "\n";
                 });
@@ -69,15 +73,40 @@ final class WebsiteSite
             }
         }
         if ($styles !== []) {
-            // After the theme's own styles, as nothing may come over WEX's.
-            add_action('wp_head', static function () use ($styles): void {
+            if ($scripts !== []) {
+                $styles = [...$styles, ...$this->belowTheToolbar()];
+            }
+            // After the theme's own styles, as nothing may come over WEX's. The script is
+            // written here and not enqueued, so that no plugin joins, changes or delays it.
+            add_action('wp_head', static function () use ($styles, $scripts): void {
                 foreach (array_unique($styles) as $style) {
                     echo "<link rel=\"stylesheet\" href=\"{$style}\">\n";
+                }
+                foreach (array_unique($scripts) as $script) {
+                    echo "<script src=\"{$script}\" defer></script>\n";
                 }
             }, PHP_INT_MAX);
         }
 
         return $template;
+    }
+
+    /**
+     * Tells WEX's script how high WordPress's toolbar is, for a signed-in user who
+     * has one (section 6 of WEX's contract). The height is WordPress's own; where
+     * WordPress lets the toolbar scroll away, up to 600 pixels, it is none.
+     *
+     * @return string[]
+     */
+    private function belowTheToolbar(): array
+    {
+        try {
+            return is_admin_bar_showing() ? [$this->parts->keptCss(self::TOOLBAR)] : [];
+        } catch (\Throwable $problem) {
+            error_log("QSD website: the Header does not know of the toolbar: {$problem->getMessage()}");
+
+            return [];
+        }
     }
 
     /** Whether the theme says that this very file has a place for the slot. */

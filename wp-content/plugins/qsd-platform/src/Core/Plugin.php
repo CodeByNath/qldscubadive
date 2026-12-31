@@ -9,6 +9,7 @@ use QSD\Platform\Modules\AdminStation\AdminStationModule;
 use QSD\Platform\Modules\Service\ServiceModule;
 use QSD\Platform\Modules\Settings\SettingsModule;
 use QSD\Platform\Modules\StudioHost\Http\StudioConditionsController;
+use QSD\Platform\Modules\StudioHost\Http\StudioConnectionController;
 use QSD\Platform\Modules\StudioHost\Http\StudioMediaController;
 use QSD\Platform\Modules\StudioHost\Http\StudioRecordController;
 use QSD\Platform\Modules\StudioHost\Http\StudioStorageController;
@@ -62,6 +63,7 @@ final class Plugin
         (new StudioStorageController(new StudioStorage()))->register();
         (new StudioRecordController(new StudioRecordStore()))->register();
         (new StudioConditionsController(new StudioRecordStore()))->register();
+        (new StudioConnectionController())->register();
         (new StudioMediaController())->register();
         (new StudioWebsiteController(new StudioRecordStore()))->register();
         (new WebsiteCache())->register();

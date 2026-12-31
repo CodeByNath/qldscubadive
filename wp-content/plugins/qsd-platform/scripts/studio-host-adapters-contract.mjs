@@ -80,7 +80,9 @@ const drawsWith = (settings) => {
   return made.wexStudioHostOptions.templateAdapter.websiteDraws;
 };
 assert.deepEqual(drawsWith({ website: true, menus: true }), ['menus']);
-for (const settings of [{ website: true }, { website: true, menus: false }, { website: false, menus: true }]) assert.equal(drawsWith(settings), undefined);
+assert.deepEqual(drawsWith({ website: true, menus: true, scroll: true }), ['menus', 'scroll']);
+for (const settings of [{}, { menus: false, scroll: 'yes' }]) assert.deepEqual(drawsWith({ website: true, ...settings }), []);
+assert.equal(drawsWith({ website: false, menus: true, scroll: true }), undefined, 'and nothing without website()');
 
 // Display Conditions and the overview are always offered, whole.
 assert.deepEqual(Object.keys(templateAdapter.conditions).sort(), ['list', 'places', 'save', 'search']);

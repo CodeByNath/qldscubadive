@@ -6,7 +6,8 @@ namespace QSD\Platform\Modules\StudioHost\Website;
  * WebsiteFiles — the website's own files, under `uploads/qsd-website/`: checked
  * copies of WEX releases, and the CSS written from published versions, each
  * named by its digest. Files are complete before they get their name and are
- * never changed or removed, so an address can be cached for good.
+ * never changed or removed, so an address can be cached for good. Only a script
+ * that is missing or damaged is put back, with the contents its release has.
  */
 final class WebsiteFiles
 {
@@ -51,6 +52,14 @@ final class WebsiteFiles
         // Another request may have finished the same copy first; that one is as good.
         if (!@rename($staged, $this->root() . "/releases/{$releaseId}") && !$this->hasRelease($releaseId)) {
             throw new \RuntimeException('the copy of the release could not be put in place');
+        }
+    }
+
+    /** Adds a release's script, already checked, to the copy that is there. */
+    public function keepScript(string $releaseId, string $path, string $contents): void
+    {
+        if ($this->releaseFile($releaseId, $path) !== $contents) {
+            $this->write(dirname($this->root() . "/releases/{$releaseId}/{$path}"), basename($path), $contents);
         }
     }
 

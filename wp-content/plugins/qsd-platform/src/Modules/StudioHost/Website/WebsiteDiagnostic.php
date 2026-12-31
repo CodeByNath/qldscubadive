@@ -2,6 +2,8 @@
 
 namespace QSD\Platform\Modules\StudioHost\Website;
 
+use QSD\Platform\Modules\StudioHost\Connections\Connections;
+
 /**
  * WebsiteDiagnostic — the `website` part of the staging diagnostic, printed by
  * `app/cli/studio-staging-diagnostic.php` only. The output is public, so it
@@ -34,6 +36,8 @@ final class WebsiteDiagnostic
                 'slots'           => WebsitePage::slots(),
                 'release'         => (new WebsiteRelease())->current()['releaseId'] ?? null,
                 'drawsMenus'      => (new WebsiteRelease())->drawsMenus(),
+                'scriptCopied'    => (new WebsiteRelease())->script() !== null,
+                'connections'     => array_map(static fn(array $one): array => ['id' => $one['id'], 'status' => $one['status']], (new Connections())->all()),
                 'places'          => (new WebsitePlaces())->all(),
             ];
         } catch (\Throwable) {

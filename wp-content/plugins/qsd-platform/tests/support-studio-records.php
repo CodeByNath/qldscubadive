@@ -6,14 +6,17 @@ declare(strict_types=1);
 // functions the controller uses, and an in-memory options table behind $wpdb.
 // Loaded by tests, never run on its own.
 
-function home_url(string $path = ''): string { return 'https://qsd.test' . $path; }
+$__home = 'https://qsd.test';
+function home_url(string $path = ''): string { return $GLOBALS['__home'] . $path; }
 /** @var array<int, array> what was scheduled, with its arguments */
 $__scheduled = [];
 function wp_schedule_single_event(int $time, string $hook, array $arguments = []): bool { $GLOBALS['__scheduled'][] = [$hook, $arguments]; return true; }
 
 function wp_verify_nonce(string $nonce, string $action): int|false { return $nonce === 'good-nonce' && $action === 'wp_rest' ? 1 : false; }
 $__can = true;
-function current_user_can(string $cap): bool { global $__can; return $__can && $cap === 'manage_qsd'; }
+/** Whether that user is also an administrator of the website. */
+$__admin = false;
+function current_user_can(string $cap): bool { global $__can, $__admin; return $__can && ($cap === 'manage_qsd' || ($cap === 'manage_options' && $__admin)); }
 
 $__user = 0;
 function get_current_user_id(): int { return $GLOBALS['__user']; }

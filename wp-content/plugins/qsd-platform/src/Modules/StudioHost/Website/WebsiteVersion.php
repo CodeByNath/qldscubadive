@@ -83,6 +83,27 @@ final class WebsiteVersion
         return $part;
     }
 
+    /**
+     * Whether a checked part has what only WEX's script does: a Header that stays
+     * on screen (WEX ADR 0057) or a full screen menu (WEX ADR 0058). This is the
+     * script's own condition, the marks it looks for.
+     */
+    public static function needsScript(\stdClass $part): bool
+    {
+        $nodes = [$part->root];
+        while (($node = array_pop($nodes)) !== null) {
+            if (!$node instanceof \stdClass) {
+                continue;
+            }
+            if (isset($node->attributes->{'data-wex-scroll-stay'}) || isset($node->attributes->{'data-wex-full'})) {
+                return true;
+            }
+            array_push($nodes, ...$node->children);
+        }
+
+        return false;
+    }
+
     /** The decoded Foundation version when `$json` is whole, safe and made from exactly `$record`, otherwise null. */
     public static function foundation(string $json, string $record): ?\stdClass
     {

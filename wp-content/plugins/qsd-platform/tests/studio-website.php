@@ -66,18 +66,20 @@ $version2 = str_replace(WebsiteVersion::digest($one->record), WebsiteVersion::di
 
 echo "WEX's shared cases\n";
 $contract = require __DIR__ . '/../app/cli/studio-website-contract.php';
-check($contract['cases'] === 98 && $contract['failed'] === [], 'all 98 give the stated result, HTML and CSS byte for byte', $contract);
+check($contract['cases'] === 101 && $contract['failed'] === [], 'all 101 give the stated result, HTML and CSS byte for byte', $contract);
 
 echo "\npublishing a record with its version\n";
 $count = 0;
-foreach ($fixtures->parts as $case) {
+// Those that need WEX's script are published only once it is approved: `studio-connections.php`.
+$plain = array_filter($fixtures->parts, static fn(object $case): bool => !str_contains($case->version, 'data-wex-scroll-stay') && !str_contains($case->version, 'data-wex-full'));
+foreach ($plain as $case) {
     $wpdb->rows = [];
     $id = json_decode($case->record)->id;
     $status = $publish($pair($case->record, $case->version), $id)->status;
     $stored = $store->published(StudioRecordStore::TEMPLATE_PREFIX . $id);
     $count += (int) ($status === 200 && $stored === ['record' => $case->record, 'version' => $case->version]);
 }
-check($count === count($fixtures->parts), 'every accepted part is stored with its record, both byte for byte', $count);
+check(count($plain) === 8 && $count === 8, 'every accepted part is stored with its record, both byte for byte', $count);
 $count = 0;
 foreach ($fixtures->foundations as $case) {
     $wpdb->rows = [];
@@ -256,7 +258,7 @@ $page = new WebsitePage($store, new WebsiteFiles(), $release, static function ()
 $show = static fn(): array => $page->answer('page', '');
 $logged();
 $off = $show();
-check($off['status'] === 200 && !str_contains($off['body'], 'data-wex') && !str_contains($off['body'], '<link') && $logged() === '', 'the slot is off by default, and the page shows what it had');
+check($off['status'] === 200 && !str_contains($off['body'], 'data-wex-part') && !str_contains($off['body'], '<link') && $logged() === '', 'the slot is off by default, and the page shows what it had');
 $states = new StudioWebsiteController($store, $release, $cache);
 $cleared = [];
 check($states->turn(new WP_REST_Request(['slot' => 'header'], '{"on":"yes"}'))->status === 400, 'the switch takes only true or false');

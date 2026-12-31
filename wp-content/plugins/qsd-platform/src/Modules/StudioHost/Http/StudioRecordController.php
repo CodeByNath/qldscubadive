@@ -3,6 +3,7 @@
 namespace QSD\Platform\Modules\StudioHost\Http;
 
 use QSD\Platform\Core\PlatformAccess;
+use QSD\Platform\Modules\StudioHost\Connections\Connections;
 use QSD\Platform\Modules\StudioHost\StudioRecordStore;
 use QSD\Platform\Modules\StudioHost\StudioRecordValidator as Validator;
 use QSD\Platform\Modules\StudioHost\StudioStorageFailure;
@@ -29,7 +30,11 @@ class StudioRecordController
     /** Two texts inside JSON at most double in size. */
     private const MAX_PAIR = 2 * (Validator::MAX_BYTES + WebsiteVersion::MAX_BYTES) + 64;
 
-    public function __construct(private StudioRecordStore $store, private WebsiteCache $cache = new WebsiteCache()) {}
+    public function __construct(
+        private StudioRecordStore $store,
+        private WebsiteCache $cache = new WebsiteCache(),
+        private Connections $connections = new Connections()
+    ) {}
 
     public function register(): void
     {
@@ -147,10 +152,13 @@ class StudioRecordController
         $id               = $this->templateId($request);
         [$json, $version] = $this->body($request, $slot);
         $record           = Validator::template($json);
-        if ($id === null || $record === null || $record->id !== $id
-            || ($version !== null && WebsiteVersion::part($version, $json, $id) === null)
-        ) {
+        $part             = $id === null || $version === null ? null : WebsiteVersion::part($version, $json, $id);
+        if ($id === null || $record === null || $record->id !== $id || ($version !== null && $part === null)) {
             return $this->refuse('That template could not be accepted.');
+        }
+        // The Studio asks first; this holds whatever the browser believes.
+        if ($part !== null && WebsiteVersion::needsScript($part) && $this->connections->script() === null) {
+            return $this->refuse('This needs a connection that is not in use on this website. An administrator can approve it under Connections in the Studio.', 409);
         }
 
         return $this->store(StudioRecordStore::TEMPLATE_PREFIX . $id, $slot, $json, $version);
@@ -215,9 +223,9 @@ class StudioRecordController
         return new \WP_REST_Response(['persisted' => true, 'revision' => $revision], 200);
     }
 
-    private function refuse(string $message): \WP_REST_Response
+    private function refuse(string $message, int $status = 400): \WP_REST_Response
     {
-        return new \WP_REST_Response(['success' => false, 'message' => $message], 400);
+        return new \WP_REST_Response(['success' => false, 'message' => $message], $status);
     }
 
     /** @param \Closure(): \WP_REST_Response $action */

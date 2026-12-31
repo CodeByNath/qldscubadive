@@ -9,7 +9,7 @@ use QSD\Platform\Modules\StudioHost\StudioStagingPointer;
 
 /**
  * WebsiteRelease — which WEX release the website draws with, and QSD's checked
- * copy of its CSS and fonts. Visitors never load anything from GitHub Pages.
+ * copy of its CSS, fonts and script. Visitors never load anything from GitHub Pages.
  *
  * It follows the Studio: when `StudioReleaseLock` has verified a release that
  * has a `website.json`, its website files are fetched, each is checked against
@@ -18,6 +18,11 @@ use QSD\Platform\Modules\StudioHost\StudioStagingPointer;
  *
  * The website never goes back by itself. A release it has already moved on from
  * is a Studio rollback, and older CSS may lack rules for what is published.
+ *
+ * Of the `scripts` a release names (WEX ADR 0057) only the one QSD knows is
+ * copied. Any other is remembered by name, never fetched. A copy made before QSD
+ * kept scripts, or whose script is damaged, is completed in the same way. Whether
+ * a copied script is used is not decided here but by `Connections`.
  */
 final class WebsiteRelease
 {
@@ -29,6 +34,11 @@ final class WebsiteRelease
     private const PAUSE    = 'qsd_website_release_pause';
     private const ID       = '/^[a-z0-9]+(?:-[a-z0-9]+)*\z/';
     private const QUERY    = '/^\([a-z0-9<>=: .-]+\)\z/';
+    private const SCRIPT   = '~^assets/wex-website-scroll-[A-Za-z0-9_-]+\.js\z~';
+    private const MAX_SCRIPT_BYTES = 262_144;
+    private const MAX_SCRIPTS      = 20;
+    /** For how many releases a script is still served, to pages already open. */
+    private const KEPT     = 5;
 
     /** @var \Closure(string[]): array<string, ?string> contents by address, null for one that failed */
     private \Closure $fetch;
@@ -46,7 +56,7 @@ final class WebsiteRelease
     /**
      * The release in use, or null when there is none yet.
      *
-     * @return array{releaseId: string, parts: string[], foundations: string[], styles: string[], devices: array<string, string>, earlier: string[]}|null
+     * @return array{releaseId: string, parts: string[], foundations: string[], styles: string[], devices: array<string, string>, earlier: string[], kept?: array<string, array<string, string>>, unknown?: string[]}|null
      */
     public function current(): ?array
     {
@@ -87,6 +97,42 @@ final class WebsiteRelease
     }
 
     /**
+     * The script of the release in use, by its path, or null while there is none
+     * that is whole.
+     */
+    public function script(): ?string
+    {
+        $current = $this->current();
+        $path    = $current === null ? null : array_key_first($current['kept'][$current['releaseId']] ?? []);
+
+        return $path !== null && $this->scriptFile($current['releaseId'], $path) !== null ? $path : null;
+    }
+
+    /** A copied script, or null when there is none or it is not what its release's manifest says. */
+    public function scriptFile(string $releaseId, string $path): ?string
+    {
+        $digest   = $this->current()['kept'][$releaseId][$path] ?? null;
+        $contents = $digest === null ? null : $this->files->releaseFile($releaseId, $path);
+
+        return $contents !== null && hash_equals($digest, self::digest($contents)) ? $contents : null;
+    }
+
+    /** Whether QSD has looked for scripts in the release in use, and it has the one QSD knows. */
+    public function namesScript(): ?bool
+    {
+        $current = $this->current();
+        $kept    = $current === null ? null : ($current['kept'][$current['releaseId']] ?? null);
+
+        return $kept === null ? null : $kept !== [];
+    }
+
+    /** Scripts of the release in use that QSD does not know, so has not copied. @return string[] */
+    public function unknownScripts(): array
+    {
+        return $this->current()['unknown'] ?? [];
+    }
+
+    /**
      * Never throws: the Studio opens whether or not this works.
      *
      * @param array{releaseId: string, files: array<string, string>} $release verified by `StudioReleaseLock`
@@ -100,10 +146,13 @@ final class WebsiteRelease
         try {
             $current = $this->current();
             $id      = $release['releaseId'];
-            if ($id === ($current['releaseId'] ?? null) || in_array($id, $current['earlier'] ?? [], true) || get_transient(self::PAUSE) === $id) {
+            $isInUse = $id === ($current['releaseId'] ?? null);
+            if (in_array($id, $current['earlier'] ?? [], true) || get_transient(self::PAUSE) === $id
+                || ($isInUse && ($this->namesScript() === false || $this->script() !== null))
+            ) {
                 return;
             }
-            $this->copy($release, $address, $current);
+            $isInUse ? $this->complete($release, $address, $current) : $this->copy($release, $address, $current);
         } catch (\Throwable $problem) {
             set_transient(self::PAUSE, $release['releaseId'], 60);
             error_log("QSD website: the release {$release['releaseId']} was not taken over: {$problem->getMessage()}");
@@ -118,6 +167,7 @@ final class WebsiteRelease
         }
         $website = self::describe($this->checked([self::FILE], $release, $address)[self::FILE]);
         $this->assertDrawsWhatIsStored($website);
+        $scripts = $this->scripts($website['scripts'], $release, $address);
 
         if (!$this->files->hasRelease($id)) {
             $styles = $this->checked($website['styles'], $release, $address);
@@ -128,11 +178,48 @@ final class WebsiteRelease
             $this->files->keepRelease($id, $styles + $this->checked(array_values(array_unique($fonts)), $release, $address));
         }
         $earlier = $current === null ? [] : [...$current['earlier'], $current['releaseId']];
-        update_option(self::OPTION, wp_json_encode(['releaseId' => $id, ...$website, 'earlier' => $earlier]), false);
+        $this->remember(['releaseId' => $id, ...$website, 'earlier' => $earlier, 'kept' => $current['kept'] ?? []], $scripts);
+    }
+
+    /** Adds what is missing to the copy in use, which stays in use whether or not this works. */
+    private function complete(array $release, \Closure $address, array $current): void
+    {
+        $website = self::describe($this->checked([self::FILE], $release, $address)[self::FILE]);
+        $this->remember([...$current, 'unknown' => $website['unknown']], $this->scripts($website['scripts'], $release, $address));
+    }
+
+    /** @param array<string, string> $scripts contents by path, all already checked */
+    private function remember(array $state, array $scripts): void
+    {
+        $id = $state['releaseId'];
+        foreach ($scripts as $path => $contents) {
+            $this->files->keepScript($id, $path, $contents);
+        }
+        unset($state['scripts'], $state['kept'][$id]);
+        $state['kept'] = array_slice([...($state['kept'] ?? []), $id => array_map(self::digest(...), $scripts)], -self::KEPT);
+        update_option(self::OPTION, wp_json_encode($state), false);
         $this->cache->clear();
     }
 
-    /** @return array{parts: string[], foundations: string[], styles: string[], devices: array<string, string>} */
+    /** @param string[] $paths @return array<string, string> contents by path, each a script of a size this host serves */
+    private function scripts(array $paths, array $release, \Closure $address): array
+    {
+        $scripts = $this->checked($paths, $release, $address);
+        foreach ($scripts as $path => $contents) {
+            if ($contents === '' || strlen($contents) > self::MAX_SCRIPT_BYTES || preg_match('//u', $contents) !== 1) {
+                throw new \RuntimeException("{$path} is not a script this host serves");
+            }
+        }
+
+        return $scripts;
+    }
+
+    private static function digest(string $contents): string
+    {
+        return 'sha384-' . base64_encode(hash('sha384', $contents, true));
+    }
+
+    /** @return array{parts: string[], foundations: string[], styles: string[], devices: array<string, string>, scripts: string[], unknown: string[]} */
     private static function describe(string $json): array
     {
         $website = json_decode($json);
@@ -154,14 +241,31 @@ final class WebsiteRelease
             }
         }
 
-        return ['parts' => $website->parts, 'foundations' => $website->foundations, 'styles' => $website->styles, 'devices' => (array) $website->devices];
+        // In no release before WEX ADR 0057.
+        $scripts = $website->scripts ?? [];
+        if (($scripts !== [] && !$isList($scripts)) || count($scripts) > self::MAX_SCRIPTS) {
+            throw new \RuntimeException('its website.json names scripts in a way this host does not read');
+        }
+        $known = array_values(preg_grep(self::SCRIPT, $scripts));
+        // Of two QSD could not say which is the one it knows.
+        $known = count($known) === 1 ? $known : [];
+
+        return [
+            'parts'   => $website->parts, 'foundations' => $website->foundations, 'styles' => $website->styles, 'devices' => (array) $website->devices,
+            'scripts' => $known, 'unknown' => array_values(array_diff($scripts, $known)),
+        ];
     }
 
     private function assertDrawsWhatIsStored(array $website): void
     {
+        $losesScript = $website['scripts'] === [] && $this->script() !== null;
         foreach ($this->store->websiteKeys() as $key) {
             $version = $this->store->published($key)['version'];
-            $schema  = $version === null ? null : json_decode($version, false, 300)->schema;
+            $made    = $version === null ? null : json_decode($version, false, 300);
+            $schema  = $made?->schema;
+            if ($losesScript && $schema === WebsiteVersion::PART && WebsiteVersion::needsScript($made)) {
+                throw new \RuntimeException('it has no script for a stored template that needs it');
+            }
             if ($schema !== null && !in_array($schema, [...$website['parts'], ...$website['foundations']], true)) {
                 throw new \RuntimeException("it cannot draw a stored {$schema}");
             }
@@ -203,7 +307,7 @@ final class WebsiteRelease
         $files   = [];
         foreach ($addresses as $path => $url) {
             $contents = $fetched[$url] ?? throw new \RuntimeException("{$path} could not be fetched");
-            if (!hash_equals($release['files'][$path], 'sha384-' . base64_encode(hash('sha384', $contents, true)))) {
+            if (!hash_equals($release['files'][$path], self::digest($contents))) {
                 throw new \RuntimeException("{$path} is not what the manifest says");
             }
             $files[$path] = $contents;

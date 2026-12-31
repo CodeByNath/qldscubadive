@@ -44,6 +44,12 @@
     search: (type, words) => request('places/search', 'POST', { type, words }),
   };
 
+  /* What the website can show: menus while its CSS has them (WEX ADR 0055), and 'scroll'
+     while an administrator's approval stands (WEX ADR 0057). The Studio reads this list
+     at each Publish, so `studio-connections.js` changes it in place, without a reload.
+     The server refuses the Publish whatever is in it. */
+  const websiteDraws = ['menus', 'scroll'].filter((name) => config[name] === true);
+
   const at = (id) => `templates/${encodeURIComponent(id)}`;
   globalThis.wexStudioHostOptions = {
     ...globalThis.wexStudioHostOptions,
@@ -56,8 +62,7 @@
       overview: () => request('overview'),
       conditions,
       ...website('templates'),
-      // Menus are published only while the website's CSS can draw them (WEX ADR 0055).
-      ...(config.website === true && config.menus === true ? { websiteDraws: ['menus'] } : {}),
+      ...(config.website === true ? { websiteDraws } : {}),
     },
     foundationProfileAdapter: {
       load: () => request('foundation-profile'),
