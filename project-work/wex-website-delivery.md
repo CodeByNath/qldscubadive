@@ -1,8 +1,8 @@
 # QSD Website Delivery — actual website Display Conditions
 
-Status: BUILDER ACTION REQUIRED
+Status: AWAITING REVIEWER REVIEW
 Phase: 5 — Header delivery on actual staging pages
-Actor: BUILDER:CODER
+Actor: REVIEWER
 Builder: CODER — Claude Code in QSD
 
 **Reviewer verdict (31 December 2026): Proceed with safeguards.** Owner explicitly requests the next QSD-only connection, independently of ongoing WEX work. Phase 4's isolated test delivery is demonstrated: staging `78a331ade28bdfaf19abbd1d3528c47b125f0fac`, [CI/deploy 52211735538](https://github.com/CodeByNath/qldscubadive/actions/runs/52211735538) verified successful, and Reviewer observed menu-bearing Header and BOOK NOW on signed-out `/website-test/`. Code limits rendering to that route. Private rules, full responsive/Foundation/rollback runtime acceptance remain unverified and carry forward, not waived. [Previous phase and all evidence](https://github.com/CodeByNath/qldscubadive/blob/a12ac4170abaa86dfd21e04e057ff7583a341de8/project-work/wex-website-delivery.md). Project History 001 is immutable.
@@ -23,3 +23,31 @@ QSD only. No WEX repo writes, new release dependency, changes to release/pointer
 ## Evidence and handoff
 
 Test actual public staging pages: Entire Site, exact page, exclusions, precedence, multiple Headers, draft invisibility, reassignment/removal/cache, invalid artifact fallback, rollback and no duplicates; signed-out responsive menus, CSS/fonts/Foundation compatibility, and Studio/Station/test-route regressions. Use isolated records; never overwrite Owner templates or Foundation. Full `npm test`, `npm run docs:check`; report unavailable cases. Update affected Code Maps and existing roadmap, push topic, verify exact SHA, and record CI and staging/runtime evidence separately under this same work file. Review before final acceptance; only the existing guarded staging deployment is authorised, never production.
+
+## Builder report (31 December 2026)
+
+**Candidate:** `7bae964d2c95dba292ce430f4275b4a3352825d9` on `wex-studio-staging-package` and `staging`; [CI and staging deploy 52880032700](https://github.com/CodeByNath/qldscubadive/actions/runs/52880032700) passed. Contains `main` `7dc14136` by merge. Not on `main`, not in production.
+
+**Built:** `WebsiteSite` (hooks the theme's pages), `WebsiteParts` (choice and writing, moved out of `WebsitePage` so both share it), `WebsitePlaces::addressOf()` (WordPress's query to a place). Matching order unchanged. Cache clearing now covers the whole website and also follows a new release. No route, response, schema, theme or WEX change.
+
+**Decisions to review**
+- The existing Header switch now covers the test page and the real pages together, as a new switch would have changed an interface. It was already on, so deployment activated the Header. Off is the rollback, for both.
+- Staging's theme (`qsd-shell`) has no header, so nothing was replaced. A theme's own header giving way is not built; needed before a theme that has one.
+- Previews, non-public content and types outside the places list get no Header.
+
+**Staging, signed out, real pages:** before deployment none had a Header. After: front page, post, category, date, search and 404 each have exactly one, the Owner's published menu Header. Not on `/station/`, `/studio/`, the feed, the API or sign-in; `/website-test/` still works; `studio/website` 401. Chromium at 1440, 900 and 390 px, front page and post: full width, no overflow, no failed request, nothing from another host, menu opens by click and Enter and closes by Escape; computed styles of all 97 elements equal the test page's.
+
+**Local WordPress 7.2 (SQLite), isolated templates, real pages:** entire site, exact page over entire site, child page, exclusion, 404, several Headers at once, draft not shown, private page, draft preview, invalid artifact (page unchanged, logged), removal, switch off and on.
+
+**Automated:** `npm test` and `docs:check` pass; the real-page cases are in `tests/studio-conditions.php`.
+
+**Not run**
+- On staging: rule changes, exclusions, removal, invalid artifact and the switch. The Builder had no signed-in session and did not touch the Owner's records.
+- `/station/` and `/studio/` signed in after this deployment.
+- Firefox, WebKit, real phones.
+- SiteGround's cache plugin: tested by double only. Staging answered `x-proxy-cache: MISS` on repeated requests before deployment.
+- Static front page and Pages on staging (it has none).
+
+**Still open:** the precedence question for WEX, unchanged.
+
+**Next:** Reviewer audits. Useful Owner check in the Studio: exclude one page, look at it signed out, then undo.
