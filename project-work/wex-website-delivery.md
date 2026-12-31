@@ -1,35 +1,33 @@
-# QSD Website Delivery — actual website Display Conditions
+# QSD Website Delivery — Header hover-text publishing compatibility
 
-Status: ACCEPTED
-Phase: 5 — Header delivery on actual staging pages (main integration verified)
-Actor: OWNER — choose the next QSD work (branch cleanup done)
+Status: BUILDER ACTION REQUIRED
+Phase: 6 — QSD host compatibility for existing Header Save/Publish
+Actor: BUILDER:CODER — Claude Code in QSD
 Builder: CODER — Claude Code in QSD
 
-**Reviewer verdict (31 December 2026): Proceed with safeguards.** The previously accepted staging package is now independently verified on `main`. The Owner approved recording this closeout and removing the completed topic branch. No new implementation assignment, production authorisation or deployment is granted.
+**Owner authorisation, 31 December 2026:** Proceed with safeguards. Fix the isolated QSD validator incompatibility, test and deploy to existing staging only. Protect ongoing WEX work. No WEX source, branch, handover, release, pointer, or design changes; no production or main merge.
 
-## Independent main-integration verification
+## Evidence and authority
 
-- Remote `main` and `wex-studio-staging-package` both resolve to `847724769e2b00e52d8bce2135b8c8f33953dfe3`. Remote `staging` remains `758b1870399152651155dc35e5a1e97bb2085d08`, the accepted staging revision.
-- The accepted staging commit is the direct parent of main. The complete staging-to-main tree diff changes only `docs/roadmap.md`: three paragraphs document authorised integration, acceptance and the outstanding cache safeguard. Diff whitespace check passed. No source, tests, workflow, release pointer, domain identities or Project History changes in that final commit.
-- Reviewed main's repository authority, Website Delivery Code Map, `WebsiteSite`, `WebsiteCache`, shell theme connection and CI workflow. The accepted explicit theme opt-in, staging gate, shared Header switch and zero-argument site cache purge remain intact. No WEX repository changes were made by the Reviewer.
-- [CI 52897048343](https://github.com/CodeByNath/qldscubadive/actions/runs/52897048343) independently confirmed on the exact main SHA: test job succeeded (including `npm test`, which includes `docs:check`); deploy-staging job skipped. No new local npm/PHP or live runtime test was performed in this integration review.
-- Topic branch is redundant with main; its removal is authorised and does not require a staging push. Permanent branches remain protected. Reviewer could write the coordination file through GitHub, but branch deletion was rejected in the signed-out browser and shell Git has no authenticated write access; the connector has no branch-delete operation. Removal remains outstanding.
+Phase 5 was accepted and closed; see [prior closeout at b295c43](https://github.com/CodeByNath/qldscubadive/blob/b295c43bb56dfb52183ad252df3c68400047c422/project-work/wex-website-delivery.md). Remote main `847724769e2b00e52d8bce2135b8c8f33953dfe3`, staging `758b1870399152651155dc35e5a1e97bb2085d08`; only the three permanent branches remain.
 
-## Standing safeguards and evidence
+Reviewer reproduced one Owner-authorised Publish attempt: button returned active without error; refreshed public Header stayed on prior version. Editor DOM contained hover text "DIVE IN!". Website and Studio release matched (`wex-studio-v1-7f86632fb32be366dbe2b5959215344f4a5194c5`); both website/menus flags true. QSD `StudioRecordValidator::isContent()` permits only exact static text `kind,text` or static image `kind,image`, rejecting extra hover. Controller returns 400 for invalid template; adapter propagates message. Reviewer did not capture actual HTTP response. Builder's local paired test reports record rejected with hover and accepted without, website artifact accepted both ways; WEX reports ADR 0061/release 537 introduced it. Treat those reports as pointers and preserve fixture evidence.
 
-- Accepted staging implementation and prior evidence: [previous coordination handoff](https://github.com/CodeByNath/qldscubadive/blob/263d963f748d8ead3cf546b802f7c0e236f5bdef/project-work/wex-website-delivery.md), including staging CI/deploy 52883532477, prior browser observations, theme eligibility and cache correction. Earlier detailed assignment and findings remain in that history.
-- Before production, prove cache invalidation on an actually cached staging non-home URL; prior observations were MISS only. Staging mutation/switch, Foundation/rollback/live browser matrix, real devices and the shared precedence question remain open as previously deferred. Do not alter Owner records to manufacture evidence.
-- Preserve published-only eligible templates, fallback, shared reversible Header switch, domain ownership and WEX independence. Footer on real pages and adapters for other themes are not built. No production or wider deployment.
+Read main AGENTS, ai-index, roadmap, Studio Host/Website Delivery Code Maps, architecture authority and validator/controller/tests. WEX owns producer shape; no cross-repo implementation.
 
-## Handover / next action
+## Bounded Builder assignment
 
-The authoritative [roadmap](https://github.com/CodeByNath/qldscubadive/blob/main/docs/roadmap.md) is already reconciled at `8477247`. QSD remains the primary delivery target; keep the approved website construction sequence and all existing exclusions. Builder cleanup only: use authenticated Git to verify the topic still equals main at `8477247`, delete only `wex-studio-staging-package`, verify the three permanent remote branches, and report the result in this work file. If the topic has moved, stop for Reviewer inspection. Then Owner chooses the next bounded QSD package. No new implementation or topic branch until cleanup is verified. Do not advance work automatically.
+- Open one QSD topic `wex-header-hover-compatibility` from verified main, only after confirming remote branch capacity. Reproduce with a sanitized fixture matching the reported WEX static-text shape.
+- Extend only the existing static text content validation to accept optional `hover` when it is a string of 1–5,000 characters, matching existing WEX contract (confirm producer shape and limit using supplied evidence). Existing `kind,text` remains valid. Do not permit hover on image content, arbitrary fields, empty/non-string/oversize hover, or loosen website artifact validation.
+- Preserve record IDs, exact JSON bytes, saved/published separation, transactions, auth/nonce, limits, artifact digest checks, cache and Display Conditions. No UI workaround, no removing hover text, no modification of Owner records to test.
+- Add regression tests: legacy static text/image; valid hover including punctuation/space and Unicode; malformed/unknown fields, invalid lengths and types; Save and Publish accept valid record with validated artifact, invalid requests leave prior saved/published bytes/revisions unchanged. Prove existing Header/menu fixtures still pass.
+- Run full `npm test` and `npm run docs:check`. Update relevant current Code Map/roadmap only as needed. Push topic, verify exact SHA, then fast-forward existing staging to exact tested candidate under existing deployment safeguards. No force, production, main merge, workflow changes or release dependencies. Verify test/deploy/smoke and report exact evidence. Owner's genuine Publish may be checked after deployment; do not publish or modify their Header without explicit permission.
+- If staging reveals a different failure, report exact sanitized evidence; do not widen scope.
 
-## Builder report: topic branch cleanup (31 December 2026)
+## Explicit deferrals
 
-- Before deletion, remote `wex-studio-staging-package` and `main` were both at `847724769e2b00e52d8bce2135b8c8f33953dfe3`; the topic held no commit missing from `main`.
-- Deleted remote `wex-studio-staging-package` only, with a lease on that exact commit. The merged local copy was also removed.
-- Remote branches verified afterwards: `main` at `847724769e2b00e52d8bce2135b8c8f33953dfe3`, `staging` at `758b1870399152651155dc35e5a1e97bb2085d08`, and `Project-work-instructions`. No other remote branch exists.
-- No source change, no deployment and no WEX change. The standing safeguards above still apply.
+WEX error-feedback handling and website scroll-script compatibility are separate, unassigned subjects; do not change WEX, load the new script, or bypass security/validation. Prior cache HIT invalidation proof before production and other Phase 5 deferrals still stand. QSD remains primary; no change to approved website construction sequence.
 
-Next action: Owner chooses the next bounded QSD package. No Builder work is assigned.
+## Handover
+
+Builder completes one package, records candidate/staging SHA, tests, runtime limitations and next action in this same file, sets AWAITING REVIEWER REVIEW, and stops. Preserve the Owner's open Studio tab and current design.
