@@ -244,8 +244,9 @@ final class StudioRecordValidator
         if (!$content instanceof \stdClass || ($content->kind ?? null) !== 'static') {
             return false;
         }
-        if (self::hasKeys($content, ['kind', 'text'])) {
-            return is_string($content->text) && $content->text !== '' && self::length($content->text) <= 5000;
+        if (self::hasKeys($content, ['kind', 'text'], ['hover'])) {
+            // `hover`: the words there while it is pointed at (WEX ADR 0061).
+            return self::isWords($content->text) && (!property_exists($content, 'hover') || self::isWords($content->hover));
         }
         if (!self::hasKeys($content, ['kind', 'image'])) {
             return false;
@@ -256,6 +257,11 @@ final class StudioRecordValidator
             && self::hasKeys($image, ['src', 'alt'])
             && is_string($image->alt) && self::length($image->alt) <= 500
             && self::isPicture($image->src);
+    }
+
+    private static function isWords(mixed $value): bool
+    {
+        return is_string($value) && $value !== '' && self::length($value) <= 5000;
     }
 
     /** Where a link may go. Also the rule for a website version's links. */

@@ -215,6 +215,7 @@ Code Map: [Website Delivery](code-map/website-delivery.md#the-websites-own-pages
 - **Connected theme only:** `qsd-shell` names the file and the place for the Header. Any other theme gets neither HTML nor CSS, so no second header can appear.
 - **Switch:** the existing Header switch covers the test page and the website's own pages together. It was already on, so the deployment of 31 December 2026 put the Header on staging's pages at once. Off takes it from both and changes no record.
 - **Cache:** every change that can alter a page clears the whole site through SiteGround's plugin, called without an address as it documents. Not proven on a running cache: the staging reports up to 27 December found no such plugin active.
+- **Hover text (31 December 2026):** Save and Publish accept a text's optional `hover` words (WEX ADR 0061), which QSD had refused since WEX's Studio began to send them. Once a template with them is stored, QSD must not go back to a release before this one: that release would answer 500 for the template, though the stored record would stay intact.
 - **Not built:** the Footer on the website's own pages, and adapters for other themes.
 - **Still open:** the precedence question for WEX above; the order is unchanged.
 
