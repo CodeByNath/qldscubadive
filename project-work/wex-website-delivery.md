@@ -2,10 +2,10 @@
 
 Status: ACCEPTED
 Phase: 5 — Header delivery on actual staging pages (main integration verified)
-Actor: OWNER — choose the next QSD work
+Actor: BUILDER — authorised branch cleanup only; then OWNER chooses next QSD work
 Builder: CODER — Claude Code in QSD
 
-**Reviewer verdict (31 December 2026): Proceed with safeguards.** The previously accepted staging package is now independently verified on `main`. The Owner approved recording this closeout and removing the completed topic branch. No new Builder assignment, production authorisation or deployment is granted.
+**Reviewer verdict (31 December 2026): Proceed with safeguards.** The previously accepted staging package is now independently verified on `main`. The Owner approved recording this closeout and removing the completed topic branch. No new implementation assignment, production authorisation or deployment is granted.
 
 ## Independent main-integration verification
 
@@ -13,7 +13,7 @@ Builder: CODER — Claude Code in QSD
 - The accepted staging commit is the direct parent of main. The complete staging-to-main tree diff changes only `docs/roadmap.md`: three paragraphs document authorised integration, acceptance and the outstanding cache safeguard. Diff whitespace check passed. No source, tests, workflow, release pointer, domain identities or Project History changes in that final commit.
 - Reviewed main's repository authority, Website Delivery Code Map, `WebsiteSite`, `WebsiteCache`, shell theme connection and CI workflow. The accepted explicit theme opt-in, staging gate, shared Header switch and zero-argument site cache purge remain intact. No WEX repository changes were made by the Reviewer.
 - [CI 52897048343](https://github.com/CodeByNath/qldscubadive/actions/runs/52897048343) independently confirmed on the exact main SHA: test job succeeded (including `npm test`, which includes `docs:check`); deploy-staging job skipped. No new local npm/PHP or live runtime test was performed in this integration review.
-- Topic branch is redundant with main; its removal is authorised and does not require a staging push. Permanent branches remain protected.
+- Topic branch is redundant with main; its removal is authorised and does not require a staging push. Permanent branches remain protected. Reviewer could write the coordination file through GitHub, but branch deletion was rejected in the signed-out browser and shell Git has no authenticated write access; the connector has no branch-delete operation. Removal remains outstanding.
 
 ## Standing safeguards and evidence
 
@@ -23,4 +23,4 @@ Builder: CODER — Claude Code in QSD
 
 ## Handover / next action
 
-The authoritative [roadmap](https://github.com/CodeByNath/qldscubadive/blob/main/docs/roadmap.md) is already reconciled at `8477247`. QSD remains the primary delivery target; keep the approved website construction sequence and all existing exclusions. Owner chooses the next bounded QSD package. No Builder work is assigned and no new topic branch may be opened until the completed topic has been removed. Do not advance work automatically.
+The authoritative [roadmap](https://github.com/CodeByNath/qldscubadive/blob/main/docs/roadmap.md) is already reconciled at `8477247`. QSD remains the primary delivery target; keep the approved website construction sequence and all existing exclusions. Builder cleanup only: use authenticated Git to verify the topic still equals main at `8477247`, delete only `wex-studio-staging-package`, verify the three permanent remote branches, and report the result in this work file. If the topic has moved, stop for Reviewer inspection. Then Owner chooses the next bounded QSD package. No new implementation or topic branch until cleanup is verified. Do not advance work automatically.
