@@ -19,6 +19,10 @@ Builder: CODER — Claude Code in QSD
 
 Live non-home page cache invalidation could not be proven: Builder observed only MISS responses; do not claim cached-runtime verification. Prove on an actually cached staging URL before production. Staging mutation/switch tests, Foundation/rollback/live browser matrix beyond the reported scope, real devices and the shared precedence question remain open; do not modify Owner records to manufacture evidence. Staging rollback uses the existing shared Header switch (both real and test pages). All templates/rules remain editable via existing Studio contracts. Keep explicit eligibility and fallback, no duplicate Headers, no production.
 
+## Owner authorisation: main integration (31 December 2026)
+
+In the Claude Code session the Owner answered "yes, merge it" to: merge the accepted `wex-studio-staging-package` work at `758b1870399152651155dc35e5a1e97bb2085d08` into `main`, with the roadmap reconciled and no production deployment. Builder (CODER) carries it out as a fast-forward plus one roadmap-only commit. It covers nothing else: no production, no `staging` push, no new package.
+
 ## Next action
 
 No new Builder assignment. Owner to decide next QSD work and whether to authorise reviewed topic integration into main; reconcile main with topic roadmap at integration. Preserve the existing topic until that decision; no branch creation/deletion, merge or deployment by this closeout. Project History 001 is immutable. Independent WEX development (unified Studio, frontend-first booking planning) can continue; no WEX write, backend migration, booking implementation or architecture change authorized.
