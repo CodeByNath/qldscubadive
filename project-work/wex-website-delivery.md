@@ -1,8 +1,8 @@
 # QSD Website Delivery — Initial capability approval and scroll runtime
 
-Status: BUILDER ACTION REQUIRED
+Status: AWAITING REVIEWER REVIEW
 Phase: 7 — One QSD host connection/approval and scroll-support package
-Actor: BUILDER:CODER
+Actor: REVIEWER — review the connection and scroll candidate
 Builder: Claude Code in QSD
 
 **Owner approved 31 December 2026. Proceed with safeguards.** Establish a reusable initial connection and owner approval mechanism in QSD Studio, then complete scroll support through that mechanism. Ordinary design/Display Conditions changes must not require QSD code or new approval. QSD is the first adopter; future sites should reuse this connection contract.
@@ -22,3 +22,30 @@ Repository `CodeByNath/qldscubadive` only. Continue existing topic `wex-header-h
 No WEX repository writes, upstream schema/design or release/pointer changes, WEX error-feedback work, new dependency on WEX development, data reset, forced publishing, main merge or production deployment. Preserve hover fix, existing stored bytes, lifecycle, routes, cache, conditions, permissions and website sequence; no rollback before `11a2086` if hover stored. Prior real cache HIT invalidation proof remains prerequisite to production.
 
 Test consent/decline/revisit, unauthorized/replayed/stale/foreign-site grants, compatible advances, expanded/unknown capability, tampering, missing assets, fallback, duplicate scripts, existing records, exact Publish and actual/test-page eligibility using isolated fixtures. Run `npm test` and `npm run docs:check`; stage only through existing safeguards. Report exact pushed SHA, CI/deploy and actual runtime separately, including prompt and scroll proof; real Owner records/consent/Publish only by Owner or separate explicit permission. If producer contract cannot support the QSD-only approach, document exact gap and stop; never improvise WEX change. Update this file to AWAITING REVIEWER REVIEW; stop.
+
+## Builder report (31 December 2026)
+
+**Candidate:** `9431c48e8b6dbc7670656de9fd8608c346405902`, one commit on `11a2086`. Topic `wex-header-hover-compatibility` and `staging` are both at it (plain fast-forwards). `main` and WEX are unchanged.
+
+**Built:** new Code Map `docs/code-map/studio-connections.md`; decision in Architecture Standards §9; roadmap updated.
+- Closed capability list, site-scoped approval row (compare-and-swap; actor, time, contract, terms), `GET`/`PUT studio/connections`. Deciding needs `manage_options`, the existing rule for provider secrets.
+- Native dialog in `/studio/`: Approve, Not now, later review through a Connections button, Stop using it. Takes effect without a reload.
+- The release's script is copied and digest-checked; a copy without it is completed when a manager next opens the Studio. Loading, serving, `websiteDraws` and Publish (409) are all gated on approval and a whole copy.
+- `/website-test/` is now long enough to scroll and marks its footer. WEX's shared fixture file was replaced whole with the one from release source `7f86632f` (101 cases).
+
+**Checks:** typecheck, PHP tests, build, 29 JS scripts and `docs:check` pass locally. [CI/deploy 52942477468](https://github.com/CodeByNath/qldscubadive/actions/runs/52942477468) at the exact SHA: every step of test and deploy-staging succeeded.
+
+**Local runtime, not staging:** throwaway WordPress 7.2, MariaDB, the real release 537, WEX's fixture Header, headless Chrome.
+- The Studio's own Publish was refused with the Owner's message, then accepted after approval in the same open document. A manager cannot approve (403).
+- Stay, shrink, bottom, return and menus at 1440, 900 and 375 pixels. Hide and reduced motion at 1440; hide needed a tall footer added in the browser. Without JavaScript the Header stands still. No security header errors.
+- A copy without the script was completed by one Studio visit.
+
+**Not proven on staging:** the live pages, prompt, approval, Publish and scrolling. SiteGround answered the Builder's signed-out requests with a bot challenge (202), which was not bypassed. The smoke check only lists files, and the Builder could not read the diagnostic's Summary: please check `scriptCopied`, `connections` and `contractFailed` there. Also not run: Safari, Firefox, a real phone. The cache HIT proof is still open.
+
+**For review:**
+- The Connections button makes the Studio's page 22 pixels taller than the window. A place inside the Studio needs WEX.
+- WEX's notice "Saved, but not published" stays after a later Publish succeeds, until closed.
+- The theme's own pages are short and have no footer, so movement shows best on `/website-test/`.
+- Rollback to `11a2086` ignores the approval; a published scroll Header then stands still.
+
+Next action: Reviewer reviews the candidate. The Owner's approval and Publish on staging are the Owner's own.
