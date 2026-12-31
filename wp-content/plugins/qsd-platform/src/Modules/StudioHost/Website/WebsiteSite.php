@@ -9,18 +9,22 @@ use QSD\Platform\Modules\StudioHost\StudioStagingPointer;
  * its Display Conditions put it. Connected once: from then on a Publish or a
  * change of conditions in the Studio is all it takes.
  *
- * It acts only when the page is about to be drawn by the theme. What a plugin
- * draws itself (`/station/`, `/studio/`, `/website-test/`), the API, feeds and
- * the WordPress admin never come here. The template is chosen, checked and
- * written before anything is sent, so a page has all of it or stays as it was.
+ * It acts only when the page is drawn by a theme file that is connected: the
+ * theme names the file with `add_theme_support('qsd-website-header', [$file])`
+ * and calls `do_action('qsd_website_header')` once, where its header belongs and
+ * where it prints none of its own. Any other file, theme or child theme gets
+ * neither HTML nor CSS, so a second header cannot appear. What a plugin draws
+ * itself (`/station/`, `/studio/`, `/website-test/`), the API, feeds and the
+ * WordPress admin never come here. The template is chosen, checked and written
+ * before anything is sent, so a page has all of it or stays as it was.
  *
  * On staging only, and only for a slot that is on (`WebsitePage::isOn()`):
  * turning the slot off brings every page back and changes no record.
  */
 final class WebsiteSite
 {
-    /** Where the theme lets each slot be written. Another slot needs one more line here. */
-    private const SLOTS = ['header' => 'wp_body_open'];
+    /** Another slot is added here, and by the theme in the same way. */
+    private const SLOTS = ['header'];
 
     /** @var \Closure(): bool */
     private \Closure $isStaging;
@@ -43,12 +47,12 @@ final class WebsiteSite
     /** Never changes the file, and never throws: the page is drawn whether or not this works. */
     public function connect(mixed $template): mixed
     {
-        $slots = array_filter(self::SLOTS, WebsitePage::isOn(...), ARRAY_FILTER_USE_KEY);
-        if ($slots === [] || !is_string($template) || !self::isOfTheme($template) || !($this->isStaging)()) {
+        $slots = array_filter(self::SLOTS, static fn(string $slot): bool => WebsitePage::isOn($slot) && self::isConnected($slot, $template));
+        if ($slots === [] || !($this->isStaging)()) {
             return $template;
         }
         $styles = [];
-        foreach ($slots as $slot => $place) {
+        foreach ($slots as $slot) {
             try {
                 $address = $this->places->addressOf($GLOBALS['wp_query']);
                 $chosen  = $address === null ? null : $this->parts->chosen($slot, $address);
@@ -57,7 +61,7 @@ final class WebsiteSite
                 }
                 $part   = $this->parts->written($chosen);
                 $styles = [...$styles, ...$part['styles']];
-                add_action($place, static function () use ($part): void {
+                add_action("qsd_website_{$slot}", static function () use ($part): void {
                     echo $part['html'], "\n";
                 });
             } catch (\Throwable $problem) {
@@ -76,14 +80,12 @@ final class WebsiteSite
         return $template;
     }
 
-    private static function isOfTheme(string $template): bool
+    /** Whether the theme says that this very file has a place for the slot. */
+    private static function isConnected(string $slot, mixed $template): bool
     {
-        foreach ([get_stylesheet_directory(), get_template_directory()] as $directory) {
-            if (str_starts_with($template, $directory . '/')) {
-                return true;
-            }
-        }
+        $support = get_theme_support("qsd-website-{$slot}");
+        $files   = is_array($support) ? ($support[0] ?? null) : null;
 
-        return false;
+        return is_string($template) && $template !== '' && is_array($files) && in_array($template, $files, true);
     }
 }

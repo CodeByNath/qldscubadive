@@ -87,8 +87,8 @@ function get_object_taxonomies(string $type, string $output): array { return $GL
 function is_taxonomy_viewable(mixed $taxonomy): bool { return is_object($taxonomy) || $taxonomy !== 'qsd_service_category'; }
 $__actions = [];
 function add_action(string $name, callable $callback, int $priority = 10): void { $GLOBALS['__actions'][$name][] = [$callback, $priority]; }
-function get_stylesheet_directory(): string { return '/site/themes/child'; }
-function get_template_directory(): string { return '/site/themes/shell'; }
+$__support = ['qsd-website-header' => [['/site/themes/shell/index.php']]];
+function get_theme_support(string $feature): mixed { return $GLOBALS['__support'][$feature] ?? false; }
 class WP_Post_Type
 {
     public function __construct(public string $name) {}
@@ -138,7 +138,7 @@ $wpdb = new class extends StudioWpdb {
 };
 $store = new StudioRecordStore();
 $cleared = [];
-$cache = new WebsiteCache(static function (string $url) use (&$cleared, $wpdb): void { $cleared[] = [$url, $wpdb->locked]; });
+$cache = new WebsiteCache(static function () use (&$cleared, $wpdb): void { $cleared[] = $wpdb->locked; });
 $records = new StudioRecordController($store, $cache);
 $conditions = new StudioConditionsController($store, $cache);
 
@@ -170,7 +170,7 @@ $cleared = [];
 $first = $record('header', $include($site), $exclude($page('42')), $exclude(['where' => 'archive', 'type' => 'search']));
 $answer = $put('header', $first);
 check($answer->status === 200 && $answer->data === ['persisted' => true, 'revision' => 1], 'a record is stored', $answer);
-check($cleared === [['https://qsd.test/', false]], 'and the page is cleared once the write has ended', $cleared);
+check($cleared === [false], 'and the page is cleared once the write has ended', $cleared);
 check(json_encode($conditions->list()->data) === json_encode([$first]), 'the list returns it with exactly its fields', $conditions->list()->data);
 check($put('header', $record('header'))->data['revision'] === 2 && json_encode($conditions->list()->data) === json_encode([$record('header')]), 'none at all may be stored, and replaces the ones before');
 $odd = $record('footer', $include(['where' => 'singular', 'type' => 'post_x-y', 'item' => ['id' => str_repeat('🤿', 60), 'name' => "Récif \"a\" / <b> 🤿"]]));
@@ -435,7 +435,7 @@ $visit = static function (array $is, mixed $one = null, string $template = '/sit
         return 'another file';
     }
     ob_start();
-    foreach (['wp_head', 'wp_body_open', 'wp_footer'] as $place) {
+    foreach (['wp_head', 'wp_body_open', 'qsd_website_header', 'wp_footer'] as $place) {
         foreach ($__actions[$place] ?? [] as [$callback]) {
             $callback();
         }
@@ -477,11 +477,16 @@ foreach ([
     'a preview' => [['preview', 'singular'], $__posts[42]], 'a private page' => [['singular'], $__posts[44]], 'a type that is no place' => [['singular'], new WP_Post(77, 'hidden', 'x')],
     'the Station' => [$front, null, '/site/plugins/qsd-platform/app/modules/admin-station/templates/station-document.php'],
     'the Studio' => [$front, null, '/site/plugins/qsd-platform/app/modules/studio-host/templates/studio-document.php'],
-    'a folder that only starts like the theme' => [$front, null, '/site/themes/shell-old/index.php'], 'no file' => [$front, null, ''],
+    'another file of the connected theme' => [$front, null, '/site/themes/shell/page.php'], 'a child theme\'s own file' => [$front, null, '/site/themes/child/index.php'], 'no file' => [$front, null, ''],
 ] as $label => $request) {
     check($visit(...$request) === null, "{$label} has none");
 }
-check($visit($front, null, '/site/themes/child/page.php') === 'header', 'a child theme\'s file is the theme\'s');
+$connected = $__support;
+foreach (['a theme that says nothing' => [], 'one that names no file' => ['qsd-website-header' => true], 'one that names another slot' => ['qsd-website-footer' => [['/site/themes/shell/index.php']]]] as $label => $__support) {
+    check($visit($front) === null && $__actions === [], "{$label} gets neither HTML nor CSS");
+}
+$__support = $connected;
+check($visit($front) === 'header', 'the connected file has it');
 $rows = $wpdb->rows;
 $good = $__options[WebsiteRelease::OPTION];
 foreach ([
@@ -496,7 +501,7 @@ foreach ([
 }
 $cleared = [];
 $turn('header', false);
-check($visit($front) === null && $wpdb->rows === $rows && $cleared === [['https://qsd.test/', false]], 'turning the slot off brings every page back, clears the website and changes no record');
+check($visit($front) === null && $wpdb->rows === $rows && $cleared === [false], 'turning the slot off brings every page back, clears the website and changes no record');
 $turn('header', true);
 check($visit($front) === 'header', 'turning it on again needs nothing else');
 $onStaging = false;

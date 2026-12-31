@@ -14,6 +14,8 @@ if (!defined('ABSPATH')) {
 add_action('after_setup_theme', static function (): void {
     add_theme_support('title-tag');
     add_theme_support('html5', ['style', 'script']);
+    // index.php has a place for the website's published Header and none of its own.
+    add_theme_support('qsd-website-header', [get_template_directory() . '/index.php']);
 });
 
 // Nothing WordPress renders on its own is meant to be indexed.

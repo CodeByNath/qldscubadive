@@ -16,6 +16,7 @@ if (!defined('ABSPATH')) {
 </head>
 <body <?php body_class(); ?>>
 <?php wp_body_open(); ?>
+<?php do_action('qsd_website_header'); ?>
 <main id="content">
   <h1><?php echo esc_html(get_bloginfo('name')); ?></h1>
 </main>

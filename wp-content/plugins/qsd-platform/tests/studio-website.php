@@ -47,9 +47,9 @@ $wpdb = new StudioWpdb();
 $store = new StudioRecordStore();
 $cleared = [];
 $cacheWorks = true;
-$cache = new WebsiteCache(static function (string $url) use (&$cleared, &$cacheWorks): void {
+$cache = new WebsiteCache(static function () use (&$cleared, &$cacheWorks): void {
     global $wpdb;
-    $cleared[] = [$url, $wpdb->locked];
+    $cleared[] = $wpdb->locked;
     if (!$cacheWorks) {
         throw new RuntimeException('no answer');
     }
@@ -219,7 +219,7 @@ $follow('rel-0', ['assets/studio.js' => 'studio']);
 check($using() === null && $asked === [], 'a release without website.json changes nothing and fetches nothing');
 $cleared = [];
 $follow('rel-1', $contents);
-check($using() === 'rel-1' && $cleared === [['https://qsd.test/', false]], 'a release with one is taken over, which clears the website', $logged());
+check($using() === 'rel-1' && $cleared === [false], 'a release with one is taken over, which clears the website', $logged());
 check(count($asked) === 5 && !in_array('https://wex.test/rel-1/assets/unused.woff', $asked, true), 'fetching only what the website needs', $asked);
 $follow('rel-1', $contents);
 check($asked === [], 'once');
@@ -262,7 +262,7 @@ $cleared = [];
 check($states->turn(new WP_REST_Request(['slot' => 'header'], '{"on":"yes"}'))->status === 400, 'the switch takes only true or false');
 $state = $states->turn(new WP_REST_Request(['slot' => 'header'], '{"on":true}'))->data;
 check($state['templates'] === [['id' => 'header', 'contract' => 'wex-website-part@1']] && $state['foundation'] === null && $state['page']['header'] === true && $state['release'] === 'rel-3', 'the state names the published version', $state);
-check($cleared === [['https://qsd.test/', false]], 'turning it clears the whole website', $cleared);
+check($cleared === [false], 'turning it clears the whole website', $cleared);
 $on = $show();
 check(str_contains($on['body'], "<body>\n{$one->html}\n<main>"), 'the published header is on the page exactly as WEX writes it');
 preg_match_all('/href="([^"]+)">/', substr($on['body'], 0, (int) strpos($on['body'], '</head>')), $links);
@@ -320,7 +320,7 @@ check($cleared === [], 'Save clears nothing');
 $publish($pair($one->record, $one->version));
 $publishProfile($pair($foundation->record, $foundation->version));
 $controller->removeTemplate(new WP_REST_Request(['id' => 'header']));
-check($cleared === array_fill(0, 3, ['https://qsd.test/', false]), 'each Publish and removal clears the website once its write has ended', $cleared);
+check($cleared === array_fill(0, 3, false), 'each Publish and removal clears the website once its write has ended', $cleared);
 $logged();
 $cacheWorks = false;
 $__scheduled = [];
@@ -329,6 +329,23 @@ check(preg_match('~the pages were not cleared \(attempt 1\): no answer~', $logge
 $__scheduled = [];
 $cache->clear(5);
 check($__scheduled === [], 'but not for ever');
+$logged();
+(new WebsiteCache())->clear();
+check($__scheduled === [] && $logged() === '', 'without SiteGround\'s plugin there is nothing to clear');
+// From here on the plugin is there: its real function, which takes an address or none.
+$purges = [];
+$answer = null;
+if (!function_exists('sg_cachepress_purge_cache')) {
+    function sg_cachepress_purge_cache(string|false $url = false): ?bool { $GLOBALS['purges'][] = func_get_args(); return $GLOBALS['answer']; }
+}
+foreach ([true, null] as $answer) {
+    (new WebsiteCache())->clear();
+}
+check($purges === [[], []] && $__scheduled === [] && $logged() === '', 'with it the whole site is cleared, by giving no address; its cache being off is no failure', $purges);
+$answer = false;
+(new WebsiteCache())->clear();
+check(str_contains($logged(), 'the page cache refused') && $__scheduled === [[WebsiteCache::RETRY, [2]]], 'and its refusal is logged and tried again', $__scheduled);
+$answer = null;
 
 echo "\naccess\n";
 $routes = [];

@@ -28,12 +28,12 @@ When anything is missing or wrong, the slot shows what it had before and the rea
 
 ## The website's own pages
 
-`WebsiteSite` filters `template_include` last. Only when the active theme draws the page does it choose and write the template, then add the styles at the end of `wp_head` and the HTML at `wp_body_open`. No template, page or rule is named in code.
+`WebsiteSite` filters `template_include` last. Only for a connected theme file does it choose and write the template, then add the styles at the end of `wp_head` and the HTML at the theme's `qsd_website_header`. No template, page or rule is named in code.
 
 - **Left alone:** `/station/`, `/studio/`, `/website-test/`, the API, feeds and the WordPress admin.
 - **Rollback:** `PUT studio/website/header` off, for these pages and the test page together. Records stay.
-- **A theme with its own header** must leave it out when this one shows; not built, as `qsd-shell` has none.
-- **Another slot:** one line in `WebsiteSite::SLOTS`. `footer` is not connected.
+- **Connected:** `qsd-shell` names its `index.php` with `add_theme_support('qsd-website-header', …)`. Any other theme or file stays unchanged.
+- **Another slot:** `WebsiteSite::SLOTS` and the same two lines in the theme. `footer` is not connected.
 
 ## When the Studio sends versions
 

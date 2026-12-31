@@ -17,14 +17,15 @@ final class WebsiteCache
     public const RETRY         = 'qsd_website_clear_again';
     private const MAX_ATTEMPTS = 5;
 
-    /** @var \Closure(string): void clears an address and all under it; throws when it could not */
+    /** @var \Closure(): void clears every page of this site; throws when it could not */
     private \Closure $purge;
 
-    /** @param (\Closure(string): void)|null $purge test seam only */
+    /** @param (\Closure(): void)|null $purge test seam only */
     public function __construct(?\Closure $purge = null)
     {
-        $this->purge = $purge ?? static function (string $url): void {
-            if (function_exists('sg_cachepress_purge_cache') && sg_cachepress_purge_cache($url) === false) {
+        $this->purge = $purge ?? static function (): void {
+            // Without an address: with one, SiteGround documents that only that page is cleared.
+            if (function_exists('sg_cachepress_purge_cache') && sg_cachepress_purge_cache() === false) {
                 throw new \RuntimeException('the page cache refused');
             }
         };
@@ -39,7 +40,7 @@ final class WebsiteCache
     public function clear(int $attempt = 1): void
     {
         try {
-            ($this->purge)(home_url('/'));
+            ($this->purge)();
         } catch (\Throwable $problem) {
             error_log("QSD website: the pages were not cleared (attempt {$attempt}): {$problem->getMessage()}");
             if ($attempt < self::MAX_ATTEMPTS) {
