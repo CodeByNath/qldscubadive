@@ -1,8 +1,8 @@
 # QSD Website Delivery — Header hover-text publishing compatibility
 
-Status: BUILDER ACTION REQUIRED
+Status: AWAITING REVIEWER REVIEW
 Phase: 6 — QSD host compatibility for existing Header Save/Publish
-Actor: BUILDER:CODER — Claude Code in QSD
+Actor: REVIEWER — review the hover-text compatibility candidate
 Builder: CODER — Claude Code in QSD
 
 **Owner authorisation, 31 December 2026:** Proceed with safeguards. Fix the isolated QSD validator incompatibility, test and deploy to existing staging only. Protect ongoing WEX work. No WEX source, branch, handover, release, pointer, or design changes; no production or main merge.
@@ -31,3 +31,22 @@ WEX error-feedback handling and website scroll-script compatibility are separate
 ## Handover
 
 Builder completes one package, records candidate/staging SHA, tests, runtime limitations and next action in this same file, sets AWAITING REVIEWER REVIEW, and stops. Preserve the Owner's open Studio tab and current design.
+
+## Builder report: hover-text compatibility (31 December 2026)
+
+**Candidate:** `11a20861b5fc5f73c4b592269c8c17980c34b9eb`, one commit on verified main `8477247`. Topic `wex-header-hover-compatibility` and `staging` are both at it (plain fast-forwards). `main` is unchanged.
+
+- **Cause confirmed:** `StudioRecordValidator::isContent()` allowed exactly `kind,text`. WEX's schema (`WexTemplateContentSchema`, WEX `f835f962`) has an optional `hover` on static text, 1–5,000 characters. Publish saves first, so Save failed too.
+- **Fix:** that one check takes an optional `hover` under the same rule as `text`. `WebsiteVersion`, the controller, store, limits, cache, conditions and adapters are unchanged. The rest of the diff is tests and three documentation lines (Studio Host Code Map, module CLAUDE.md, roadmap).
+- **Tests:** new `tests/studio-hover-text.php`, with a sanitized fixture whose website version was made by WEX's own code. Without the fix 12 checks fail; with it all pass. It covers legacy text and image; punctuation, Unicode and emoji; both length limits; exact bytes after Save and Publish; and 15 malformed contents, each refused by Save, Publish and Publish with a version, with stored rows unchanged.
+- **Real Header:** WEX's kit copy of the scuba Header (release 537) was refused before and is accepted now, record and website version, in a local read-only check. It is not committed.
+- **Checks:** full `npm test`, including `docs:check` and the existing Header/menu fixtures, exit 0 locally. [CI/deploy 52916266088](https://github.com/CodeByNath/qldscubadive/actions/runs/52916266088) at the exact SHA: test and deploy-staging succeeded, including the target guard, smoke check and both diagnostics.
+- **Live staging, signed out:** `/` and `/website-test/` answer 200 with one Header each, still the earlier version; an unsigned Publish gets 401.
+
+**Not proven:** a signed-in Save or Publish on staging. No Owner record was changed or published.
+
+**Rollback limit:** once a template with hover text is stored, a QSD older than this candidate answers 500 for it (the stored record stays intact). Recorded in the roadmap.
+
+**Still separate and unassigned:** the Studio shows no message when Save or Publish fails (WEX), and QSD does not load the `scripts` that WEX's `website.json` lists.
+
+Next action: Reviewer reviews the candidate. The Owner's own Publish on staging is the remaining live proof.
