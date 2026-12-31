@@ -37,7 +37,8 @@ final class WebsiteRelease
     public function __construct(
         private WebsiteFiles $files = new WebsiteFiles(),
         private StudioRecordStore $store = new StudioRecordStore(),
-        ?\Closure $fetch = null
+        ?\Closure $fetch = null,
+        private WebsiteCache $cache = new WebsiteCache()
     ) {
         $this->fetch = $fetch ?? self::download(...);
     }
@@ -128,6 +129,7 @@ final class WebsiteRelease
         }
         $earlier = $current === null ? [] : [...$current['earlier'], $current['releaseId']];
         update_option(self::OPTION, wp_json_encode(['releaseId' => $id, ...$website, 'earlier' => $earlier]), false);
+        $this->cache->clear();
     }
 
     /** @return array{parts: string[], foundations: string[], styles: string[], devices: array<string, string>} */

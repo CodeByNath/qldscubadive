@@ -192,7 +192,7 @@ Contract: [WEX ADR 0051 for QSD](https://github.com/CodeByNath/WEXdesigns/blob/a
 - **Release:** WEX released the Studio that sends versions (pointer 518, source `a95bad394ea45fd39295036996e662721f711784`). QSD copied its website files; all 2 style sheets and 72 fonts served from staging match the release's manifest (27 December 2026).
 - **Connected:** both adapters offer `website()` while the website and the Studio use the same release.
 - **The Header's identity:** without Display Conditions the slot shows template `header`, which the Studio's own Header editor saves. `header-el-244ag2iciu4ufga7` ("QSD Audit Header 2026-12-27") is an added header. It stays as it is and is not shown; no id is changed and the contract stands.
-- **Not decided or built:** the site's own header and footer giving way, page addresses, production, and values that change by visitor or date.
+- **Not decided or built:** a theme's own header or footer giving way, production, and values that change by visitor or date.
 
 ### Display Conditions and menus (Owner package, 28 December 2026)
 
@@ -205,6 +205,16 @@ Contracts pinned at WEX `2c34f75a65bcffcd5b268443a19bb5bc16b638ed` (pointer 525)
 - **To raise with WEX:** `website.json` does not say whether a release draws menus, so QSD goes by the pointer's sequence; a rollback, under a higher number, to an old release this site never used would be misjudged.
 - **Service ownership verified (28 December 2026):** the Service adapter only reads; see [Project History 001](project-history/001-studio-display-conditions-and-menus.md).
 - **Known:** the bare test page has the browser's own 8 px margin around it, as neither WEX's CSS nor QSD sets one.
+
+### The Header on the website's own pages (Owner package, 31 December 2026)
+
+Code Map: [Website Delivery](code-map/website-delivery.md#the-websites-own-pages).
+
+- **Built, for staging:** every page the theme draws shows the published Header whose Display Conditions fit it best, by the same matching as the test page. No template, page or rule is named in code. Pages that nothing fits, and any failure, stay as they were.
+- **Template `header` without conditions** still shows on `/website-test/` only. It needs a rule in the Studio, such as Entire Site, to reach other pages.
+- **Rollback:** the existing Header switch, which now covers the test page and the website's own pages together.
+- **Not built:** the Footer on the website's own pages (one line when it is approved), and a theme's own header giving way (the staging theme has none).
+- **Still open:** the precedence question for WEX above; the order is unchanged.
 
 ### Foundation profile version 2 (QSD Builder, 27 December 2026)
 

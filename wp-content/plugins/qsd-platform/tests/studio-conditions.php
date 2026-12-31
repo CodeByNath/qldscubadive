@@ -85,6 +85,21 @@ function get_post_type_object(string $type): ?object { return $GLOBALS['__types'
 function is_post_type_viewable(mixed $type): bool { return $type !== 'qsd_service' && isset($GLOBALS['__types'][$type]); }
 function get_object_taxonomies(string $type, string $output): array { return $GLOBALS['__types'][$type]->taxonomies; }
 function is_taxonomy_viewable(mixed $taxonomy): bool { return is_object($taxonomy) || $taxonomy !== 'qsd_service_category'; }
+$__actions = [];
+function add_action(string $name, callable $callback, int $priority = 10): void { $GLOBALS['__actions'][$name][] = [$callback, $priority]; }
+function get_stylesheet_directory(): string { return '/site/themes/child'; }
+function get_template_directory(): string { return '/site/themes/shell'; }
+class WP_Post_Type
+{
+    public function __construct(public string $name) {}
+}
+/** What WordPress is answering with: the sorts it says yes to, and the one it is about. */
+class WP_Query
+{
+    public function __construct(private array $is, private mixed $one = null) {}
+    public function __call(string $name, array $arguments): bool { return in_array(substr($name, 3), $this->is, true); }
+    public function get_queried_object(): mixed { return $this->one; }
+}
 $routes = [];
 function register_rest_route(string $space, string $path, array $options): void { $GLOBALS['routes'][$options['methods'] . ' ' . $path] = $options['permission_callback']; }
 
@@ -99,8 +114,10 @@ use QSD\Platform\Modules\StudioHost\StudioStagingPointer;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteCache;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteFiles;
 use QSD\Platform\Modules\StudioHost\Website\WebsitePage;
+use QSD\Platform\Modules\StudioHost\Website\WebsiteParts;
 use QSD\Platform\Modules\StudioHost\Website\WebsitePlaces;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteRelease;
+use QSD\Platform\Modules\StudioHost\Website\WebsiteSite;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteVersion;
 
 const PLACES = 'qsd_studio_conditions:qsd_studio_template:';
@@ -153,7 +170,7 @@ $cleared = [];
 $first = $record('header', $include($site), $exclude($page('42')), $exclude(['where' => 'archive', 'type' => 'search']));
 $answer = $put('header', $first);
 check($answer->status === 200 && $answer->data === ['persisted' => true, 'revision' => 1], 'a record is stored', $answer);
-check($cleared === [['https://qsd.test/website-test/', false]], 'and the page is cleared once the write has ended', $cleared);
+check($cleared === [['https://qsd.test/', false]], 'and the page is cleared once the write has ended', $cleared);
 check(json_encode($conditions->list()->data) === json_encode([$first]), 'the list returns it with exactly its fields', $conditions->list()->data);
 check($put('header', $record('header'))->data['revision'] === 2 && json_encode($conditions->list()->data) === json_encode([$record('header')]), 'none at all may be stored, and replaces the ones before');
 $odd = $record('footer', $include(['where' => 'singular', 'type' => 'post_x-y', 'item' => ['id' => str_repeat('🤿', 60), 'name' => "Récif \"a\" / <b> 🤿"]]));
@@ -405,6 +422,89 @@ check($shows() === [null, 'footer'], 'a header whose conditions cannot be read i
 check(!str_contains($test->answer('page', '')['body'], 'Dive sites'), 'the name of a chosen page is never written into the page');
 $turn('header', false);
 check(get_option(WebsitePage::SLOTS) === 'footer', 'one slot is turned off without the other');
+
+echo "\nthe website's own pages\n";
+$wpdb->rows = [];
+$__posts[42] = new WP_Post(42, 'page', 'Dive sites', 7);
+$onStaging = true;
+$own = new WebsiteSite(new WebsiteParts($store, new WebsiteFiles(), $release, $places), $places, static function () use (&$onStaging): bool { return $onStaging; });
+$visit = static function (array $is, mixed $one = null, string $template = '/site/themes/shell/index.php') use ($own, &$__actions): ?string {
+    $__actions = [];
+    $GLOBALS['wp_query'] = new WP_Query($is, $one);
+    if ($own->connect($template) !== $template) {
+        return 'another file';
+    }
+    ob_start();
+    foreach (['wp_head', 'wp_body_open', 'wp_footer'] as $place) {
+        foreach ($__actions[$place] ?? [] as [$callback]) {
+            $callback();
+        }
+    }
+    $written = (string) ob_get_clean();
+    // Styles and header together, each once, or nothing at all.
+    return $written === '' ? null : (preg_match('~^(<link rel="stylesheet" href="/qsd-website/[^"]+">\n)+<div data-wex-part>This is ([a-z-]+)</div>\n\z~', $written, $found) === 1 ? $found[2] : $written);
+};
+$front = ['front_page', 'home'];
+$on42 = static fn(): ?string => $visit(['singular', 'page'], $__posts[42]);
+$turn('header', true);
+$publish('header');
+check($visit($front) === null && $test->chosen('header')['id'] === 'header', 'a published header without conditions is on the test page only');
+$put('header', $record('header', $include($site)));
+foreach ([
+    'the front page' => [$front], 'a page' => [['singular'], $__posts[42]], 'a post' => [['singular'], $__posts[10]], 'the list of posts' => [['home']],
+    'a category' => [['category', 'archive'], $__terms[9]], 'a tag' => [['tag', 'archive'], $__terms[15]], 'an author' => [['author', 'archive'], $__users[5]], 'a date' => [['date', 'archive']],
+    'a search' => [['search']], 'a 404' => [['404']], 'a type\'s list' => [['post_type_archive', 'archive'], new WP_Post_Type('trip')],
+] as $label => $request) {
+    check($visit(...$request) === 'header', "the entire site has {$label}", $visit(...$request));
+}
+check($__actions['wp_head'][0][1] === PHP_INT_MAX, 'its styles come after every other');
+$publish('dive');
+$put('dive', $record('dive', $include($page('42'))));
+check([$on42(), $visit($front), $visit(['singular'], $__posts[3])] === ['dive', 'header', 'header'], 'a rule for one page is before the entire site, on that page only');
+$put('dive', $record('dive', $include($page('3'))));
+check([$on42(), $visit(['singular'], $__posts[3])] === ['header', 'dive'], 'giving it another page takes effect at once');
+$put('header', $record('header', $include($site), $exclude($page('42'))));
+check($on42() === null && $visit($front) === 'header', 'an excluded page stays as it was');
+$put('dive', $record('dive', $include($place = ['where' => 'singular', 'type' => 'not-found'])));
+check([$visit(['404']), $visit(['search'])] === ['dive', 'header'], 'a rule for the 404 page is for that page');
+$save('draft');
+$put('draft', $record('draft', $include($page('42'))));
+$publish('foot', 'footer');
+$put('foot', $record('foot', $include($page('42'))));
+check($on42() === null, 'neither a draft nor a footer is shown as a header');
+$put('header', $record('header', $include($site)));
+foreach ([
+    'a preview' => [['preview', 'singular'], $__posts[42]], 'a private page' => [['singular'], $__posts[44]], 'a type that is no place' => [['singular'], new WP_Post(77, 'hidden', 'x')],
+    'the Station' => [$front, null, '/site/plugins/qsd-platform/app/modules/admin-station/templates/station-document.php'],
+    'the Studio' => [$front, null, '/site/plugins/qsd-platform/app/modules/studio-host/templates/studio-document.php'],
+    'a folder that only starts like the theme' => [$front, null, '/site/themes/shell-old/index.php'], 'no file' => [$front, null, ''],
+] as $label => $request) {
+    check($visit(...$request) === null, "{$label} has none");
+}
+check($visit($front, null, '/site/themes/child/page.php') === 'header', 'a child theme\'s file is the theme\'s');
+$rows = $wpdb->rows;
+$good = $__options[WebsiteRelease::OPTION];
+foreach ([
+    'a version that fails its check' => static function () use ($wpdb): void { $wpdb->rows['qsd_studio_website:qsd_studio_template:header'] = str_replace('div', 'script', $wpdb->rows['qsd_studio_website:qsd_studio_template:header']); },
+    'a database that does not answer' => static function () use ($wpdb): void { $wpdb->failReads = true; },
+    'no release' => static function () use (&$__options): void { unset($__options[WebsiteRelease::OPTION]); },
+] as $label => $break) {
+    file_put_contents($log, '');
+    $break();
+    check($visit($front) === null && str_contains((string) file_get_contents($log), 'a page shows no published header'), "{$label}: the page stays as it was, and it is logged");
+    [$wpdb->rows, $wpdb->failReads, $__options[WebsiteRelease::OPTION]] = [$rows, false, $good];
+}
+$cleared = [];
+$turn('header', false);
+check($visit($front) === null && $wpdb->rows === $rows && $cleared === [['https://qsd.test/', false]], 'turning the slot off brings every page back, clears the website and changes no record');
+$turn('header', true);
+check($visit($front) === 'header', 'turning it on again needs nothing else');
+$onStaging = false;
+check($visit($front) === null, 'outside staging no page is touched');
+$onStaging = true;
+$records->removeTemplate(new WP_REST_Request(['id' => 'header']));
+check($visit($front) === null, 'nor once the template is removed');
+$turn('header', false);
 
 echo "\nmenus only with their CSS\n";
 $pointer = static function (int $sequence, string $release) use (&$__options): StudioStagingPointer {

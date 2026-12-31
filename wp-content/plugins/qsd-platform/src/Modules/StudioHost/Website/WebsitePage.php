@@ -7,15 +7,17 @@ use QSD\Platform\Modules\StudioHost\StudioStagingPointer;
 
 /**
  * WebsitePage — one separate test page on staging, `/website-test/`, with two
- * slots, `header` and `footer`. The site's own pages, header and footer are not
- * involved. Also serves the page's CSS and fonts, all from this site.
+ * slots, `header` and `footer`. Also serves the CSS and fonts of published
+ * templates, all from this site, to it and to the website's own pages
+ * (`WebsiteSite`).
  *
  * The test page stands for one page of the website, the front page unless set
  * otherwise, and each slot shows the published template of its kind whose Display
  * Conditions fit that page best (`WebsiteConditions`). While template `header`
  * has no conditions the header slot shows it wherever nothing else fits.
  *
- * A slot is off until it is turned on (`StudioWebsiteController`). Only the
+ * A slot is off until it is turned on (`StudioWebsiteController`), here and on
+ * the website's own pages alike. Only the
  * published record's website version is read, and it is checked again before it
  * is written. When anything is missing or wrong the slot shows what it had
  * before, the reason is logged, and the visitor sees no error.
@@ -32,7 +34,6 @@ final class WebsitePage
     private const FRONT    = ['where' => 'singular', 'type' => 'front-page'];
     private const QUERY    = 'qsd_website';
     private const FILE     = 'qsd_website_file';
-    private const FILES_AT = 'qsd-website';
     private const BEFORE   = ['header' => '<p>Header: none shown</p>', 'footer' => '<p>Footer: none shown</p>'];
     private const FOREVER  = 'public, max-age=31536000, immutable';
     private const TYPES    = ['css' => 'text/css; charset=utf-8', 'woff2' => 'font/woff2', 'woff' => 'font/woff'];
@@ -43,15 +44,17 @@ final class WebsitePage
 
     /** @var \Closure(): bool */
     private \Closure $isStaging;
+    private WebsiteParts $parts;
 
     /** @param (\Closure(): bool)|null $isStaging test seam only */
     public function __construct(
-        private StudioRecordStore $store = new StudioRecordStore(),
+        StudioRecordStore $store = new StudioRecordStore(),
         private WebsiteFiles $files = new WebsiteFiles(),
-        private WebsiteRelease $release = new WebsiteRelease(),
+        WebsiteRelease $release = new WebsiteRelease(),
         ?\Closure $isStaging = null,
-        private WebsitePlaces $places = new WebsitePlaces()
+        WebsitePlaces $places = new WebsitePlaces()
     ) {
+        $this->parts     = new WebsiteParts($store, $files, $release, $places);
         $this->isStaging = $isStaging ?? static fn(): bool => (new StudioStagingPointer())->describeGate()['active'];
     }
 
@@ -71,7 +74,7 @@ final class WebsitePage
     public function registerRoutes(): void
     {
         add_rewrite_rule('^' . trim(self::PATH, '/') . '/?$', 'index.php?' . self::QUERY . '=page', 'top');
-        add_rewrite_rule('^' . self::FILES_AT . '/(css|release)/(.+)$', 'index.php?' . self::QUERY . '=$matches[1]&' . self::FILE . '=$matches[2]', 'top');
+        add_rewrite_rule('^' . WebsiteParts::FILES_AT . '/(css|release)/(.+)$', 'index.php?' . self::QUERY . '=$matches[1]&' . self::FILE . '=$matches[2]', 'top');
         if (get_option(self::RULES_OPTION) !== self::RULES) {
             flush_rewrite_rules(false);
             update_option(self::RULES_OPTION, self::RULES, false);
@@ -173,69 +176,20 @@ final class WebsitePage
 
     /**
      * The template that a slot shows on the page the test page stands for, or
-     * null when there is none. Of the templates that fit, those not published for
-     * the website are passed over. One that cannot be read is an error, never
-     * silently another template.
+     * null when there is none. Only here does template `header` stand in, while
+     * it has no conditions; the website's own pages go by conditions alone.
      *
      * @return array{id: string, record: string, version: string}|null
      */
     public function chosen(string $slot): ?array
     {
-        $conditions = $this->store->conditions();
-        $address    = self::standsFor();
-        $places     = $this->places->isAddress($address) ? $this->places->at($address) : null;
-        $ids        = $places === null ? [] : WebsiteConditions::fitting($conditions, $places);
-        if ($slot === 'header' && !array_key_exists('header', $conditions)) {
-            $ids[] = 'header';
-        }
-        foreach ($ids as $id) {
-            $pair = $this->store->published(StudioRecordStore::TEMPLATE_PREFIX . $id);
-            if ($pair['record'] !== null && $pair['version'] !== null && json_decode($pair['record'])->kind === $slot) {
-                return ['id' => $id, ...$pair];
-            }
-        }
-
-        return null;
+        return $this->parts->chosen($slot, self::standsFor(), $slot === 'header' ? 'header' : null);
     }
 
     /** @return array{html: string, styles: string[], hosts: string[]} */
     private function part(string $slot): array
     {
-        $release = $this->release->current() ?? throw new \RuntimeException('there is no website release yet');
-        $chosen  = $this->chosen($slot) ?? throw new \RuntimeException('nothing is published for it');
-        $part    = WebsiteVersion::part($chosen['version'], $chosen['record'], $chosen['id']);
-        if ($part === null || !in_array($part->schema, $release['parts'], true)) {
-            throw new \RuntimeException("the version of {$chosen['id']} cannot be shown with this release");
-        }
-        $written = WebsiteWriter::part($part, $release['devices']);
-        $at      = (string) parse_url(home_url('/'), PHP_URL_PATH) . self::FILES_AT;
-        $css     = array_filter([$this->foundation($release), $written['css']], static fn(string $css): bool => $css !== '');
-
-        return [
-            'html'   => $written['html'],
-            'styles' => [
-                ...array_map(static fn(string $style): string => "{$at}/release/{$release['releaseId']}/{$style}", $release['styles']),
-                ...array_map(fn(string $css): string => "{$at}/css/{$this->files->keepCss($css)}.css", array_values($css)),
-            ],
-            'hosts'  => WebsiteWriter::pictureHosts($part->root),
-        ];
-    }
-
-    /** The Foundation's CSS; empty when none is published for the website, so that WEX's own values show. */
-    private function foundation(array $release): string
-    {
-        $pair = $this->store->published(StudioRecordStore::PROFILE_KEY);
-        if ($pair['record'] === null || $pair['version'] === null) {
-            return '';
-        }
-        $foundation = WebsiteVersion::foundation($pair['version'], $pair['record']);
-        if ($foundation === null || !in_array($foundation->schema, $release['foundations'], true)) {
-            error_log('QSD website: the published Foundation cannot be shown with this release');
-
-            return '';
-        }
-
-        return WebsiteWriter::foundation($foundation, $release['devices']);
+        return $this->parts->written($this->chosen($slot) ?? throw new \RuntimeException('nothing is published for it'));
     }
 
     /** @return array<string, bool> each slot, and whether it is on */

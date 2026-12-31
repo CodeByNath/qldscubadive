@@ -1,17 +1,19 @@
 # Website Delivery
 
-How a template published in the Studio reaches a visitor, on one staging test page. WEX decides the look and sends a finished *website version* with a Publish; QSD checks it, stores it with its record, and writes it out as HTML and CSS. Contract: WEX ADR 0051.
+How a template published in the Studio reaches a visitor, on staging: the Header on the website's own pages, and Header and Footer on one test page. WEX decides the look and sends a finished *website version* with a Publish; QSD checks it, stores it with its record, and writes it out as HTML and CSS. Contract: WEX ADR 0051.
 
 Backend root: `wp-content/plugins/qsd-platform/src/Modules/StudioHost/Website/`
 
 ## Ownership
 
-- `WebsiteVersion.php` — the closed check of `wex-website-part@1` and `wex-website-foundation@1`: tags, attributes, value shapes, limits, a menu's buttons and panels in pairs (WEX ADR 0055), and the digest of the exact record text it was made from. It never lists WEX's marks or value names.
-- `WebsiteWriter.php` — writes a checked version, byte for byte as WEX does. Only for what `WebsiteVersion` has just accepted.
+- `WebsiteVersion.php` — the closed check of `wex-website-part@1` and `wex-website-foundation@1`: tags, attributes, value shapes, limits, a menu's buttons and panels in pairs (WEX ADR 0055), and the digest of the exact record text it was made from.
+- `WebsiteWriter.php` — writes a checked version, byte for byte as WEX does.
 - `WebsiteRelease.php` — which WEX release the website draws with. When the Studio opens on a verified release that has a `website.json`, its CSS and fonts are copied and each digest is checked before the website changes to it. Any failure keeps the copy in use. It never goes back to a release it has left. `drawsMenus()` is true from staging pointer 524 on.
-- `WebsiteFiles.php` — `uploads/qsd-website/`: release copies, and CSS named by its digest. Nothing is changed or removed, so addresses are cached for good.
-- `WebsitePage.php` — `/website-test/` with its `header` and `footer` slots, plus `/qsd-website/css/…` and `/qsd-website/release/…`. Its own document and security headers, no scripts, nothing inline. Staging only.
-- `WebsiteCache.php` — clears the page after a Publish, a removal or a change of conditions; a failure is logged and tried again.
+- `WebsiteFiles.php` — `uploads/qsd-website/`: release copies, and CSS named by its digest. Nothing is changed or removed.
+- `WebsiteParts.php` — which published template a slot shows on a page, and that template written out with its styles.
+- `WebsiteSite.php` — the website's own pages, below.
+- `WebsitePage.php` — `/website-test/` with its `header` and `footer` slots, plus `/qsd-website/css/…` and `/qsd-website/release/…`. Its own document and security headers.
+- `WebsiteCache.php` — clears the whole website after a Publish, a removal, or a change of conditions, switch or release; a failure is logged and tried again.
 - `WebsiteDiagnostic.php` — the `website` part of the staging diagnostic.
 - `Http/StudioWebsiteController.php` (one level up) — what is published, the slots' switches (`PUT studio/website/header` or `footer` with `{"on": true}`), and which page the test page stands for.
 - `StudioRecordStore::put()` / `published()` — record and version in one transaction, see [Studio Host](studio-host.md).
@@ -24,6 +26,15 @@ Backend root: `wp-content/plugins/qsd-platform/src/Modules/StudioHost/Website/`
 
 When anything is missing or wrong, the slot shows what it had before and the reason goes to the PHP error log.
 
+## The website's own pages
+
+`WebsiteSite` filters `template_include` last. Only when the active theme draws the page does it choose and write the template, then add the styles at the end of `wp_head` and the HTML at `wp_body_open`. No template, page or rule is named in code.
+
+- **Left alone:** `/station/`, `/studio/`, `/website-test/`, the API, feeds and the WordPress admin.
+- **Rollback:** `PUT studio/website/header` off, for these pages and the test page together. Records stay.
+- **A theme with its own header** must leave it out when this one shows; not built, as `qsd-shell` has none.
+- **Another slot:** one line in `WebsiteSite::SLOTS`. `footer` is not connected.
+
 ## When the Studio sends versions
 
 Both adapters offer `website()` (from `GET studio/website`) only while `WebsiteRelease::matches()` says that the website draws with exactly the release the Studio runs. After a failed copy or a Studio rollback it is not offered, and a slot that has a version refuses Publish with 409 until they match again.
@@ -34,8 +45,8 @@ Which template a slot shows: [Display Conditions](display-conditions.md).
 
 ## Boundaries
 
-No record has a public address. Both slots are off by default. A menu needs no script; nothing may filter the written HTML or add CSS over WEX's. The site's own pages and header are untouched. QSD never reads a template's choices to decide a look, and takes no HTML or CSS from a browser. Values that change by visitor or date are not built.
+No record has a public address. Both slots are off by default. A menu needs no script; nothing may filter the written HTML or add CSS over WEX's. QSD never reads a template's choices to decide a look, and takes no HTML or CSS from a browser. Values that change by visitor or date are not built.
 
 ## Tests
 
-`tests/studio-website.php`; WEX's shared cases in `app/cli/website-version-fixtures.json` (WEX's own file: replace it whole), run by `app/cli/studio-website-contract.php` in the tests and on the staging server.
+`tests/studio-website.php`; the website's own pages in `tests/studio-conditions.php`; WEX's shared cases in `app/cli/website-version-fixtures.json` (WEX's own file: replace it whole), run by `app/cli/studio-website-contract.php` in the tests and on the staging server.

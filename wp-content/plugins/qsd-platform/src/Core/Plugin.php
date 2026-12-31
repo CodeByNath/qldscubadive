@@ -19,6 +19,7 @@ use QSD\Platform\Modules\StudioHost\StudioRecordStore;
 use QSD\Platform\Modules\StudioHost\StudioStorage;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteCache;
 use QSD\Platform\Modules\StudioHost\Website\WebsitePage;
+use QSD\Platform\Modules\StudioHost\Website\WebsiteSite;
 use QSD\Platform\PlatformIdentifier\PlatformIdentifierStation;
 
 /**
@@ -65,6 +66,7 @@ final class Plugin
         (new StudioWebsiteController(new StudioRecordStore()))->register();
         (new WebsiteCache())->register();
         (new WebsitePage())->register();
+        (new WebsiteSite())->register();
 
         add_action('rest_api_init', [self::class, 'registerCoreRoutes']);
     }

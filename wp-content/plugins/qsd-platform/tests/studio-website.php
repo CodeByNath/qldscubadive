@@ -199,7 +199,7 @@ $asked = [];
 $release = new WebsiteRelease(new WebsiteFiles(), $store, static function (array $urls) use (&$served, &$asked): array {
     array_push($asked, ...$urls);
     return array_combine($urls, array_map(static fn(string $url): ?string => $served[basename($url)] ?? null, $urls));
-});
+}, $cache);
 $follow = static function (string $id, array $contents, array $changed = []) use ($release, $make, &$served, &$asked): void {
     $served = [];
     foreach ([...$contents, ...$changed] as $path => $text) {
@@ -217,8 +217,9 @@ check(isset($verify($manifest)['files']['website.json']), 'the release loader ac
 check($verify(json_encode(['contract' => 'wex-studio-host@1', 'entry' => 'assets/studio.js', 'styles' => [], 'releaseId' => 'rel-1', 'files' => ['assets/studio.js' => $sri('studio')]])) !== null, 'and one without website.json');
 $follow('rel-0', ['assets/studio.js' => 'studio']);
 check($using() === null && $asked === [], 'a release without website.json changes nothing and fetches nothing');
+$cleared = [];
 $follow('rel-1', $contents);
-check($using() === 'rel-1', 'a release with one is taken over', $logged());
+check($using() === 'rel-1' && $cleared === [['https://qsd.test/', false]], 'a release with one is taken over, which clears the website', $logged());
 check(count($asked) === 5 && !in_array('https://wex.test/rel-1/assets/unused.woff', $asked, true), 'fetching only what the website needs', $asked);
 $follow('rel-1', $contents);
 check($asked === [], 'once');
@@ -261,7 +262,7 @@ $cleared = [];
 check($states->turn(new WP_REST_Request(['slot' => 'header'], '{"on":"yes"}'))->status === 400, 'the switch takes only true or false');
 $state = $states->turn(new WP_REST_Request(['slot' => 'header'], '{"on":true}'))->data;
 check($state['templates'] === [['id' => 'header', 'contract' => 'wex-website-part@1']] && $state['foundation'] === null && $state['page']['header'] === true && $state['release'] === 'rel-3', 'the state names the published version', $state);
-check($cleared === [['https://qsd.test/website-test/', false]], 'turning it clears the page', $cleared);
+check($cleared === [['https://qsd.test/', false]], 'turning it clears the whole website', $cleared);
 $on = $show();
 check(str_contains($on['body'], "<body>\n{$one->html}\n<main>"), 'the published header is on the page exactly as WEX writes it');
 preg_match_all('/href="([^"]+)">/', substr($on['body'], 0, (int) strpos($on['body'], '</head>')), $links);
@@ -319,12 +320,12 @@ check($cleared === [], 'Save clears nothing');
 $publish($pair($one->record, $one->version));
 $publishProfile($pair($foundation->record, $foundation->version));
 $controller->removeTemplate(new WP_REST_Request(['id' => 'header']));
-check($cleared === array_fill(0, 3, ['https://qsd.test/website-test/', false]), 'each Publish and removal clears the page once its write has ended', $cleared);
+check($cleared === array_fill(0, 3, ['https://qsd.test/', false]), 'each Publish and removal clears the website once its write has ended', $cleared);
 $logged();
 $cacheWorks = false;
 $__scheduled = [];
 check($publish($pair($one->record, $one->version))->status === 200, 'a Publish counts even when clearing fails');
-check(preg_match('~/website-test/ was not cleared \(attempt 1\): no answer~', $logged()) === 1 && $__scheduled === [[WebsiteCache::RETRY, [2]]], 'it is logged with the page and the reason, and tried again', $__scheduled);
+check(preg_match('~the pages were not cleared \(attempt 1\): no answer~', $logged()) === 1 && $__scheduled === [[WebsiteCache::RETRY, [2]]], 'it is logged with the reason, and tried again', $__scheduled);
 $__scheduled = [];
 $cache->clear(5);
 check($__scheduled === [], 'but not for ever');

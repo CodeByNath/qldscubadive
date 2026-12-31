@@ -95,6 +95,62 @@ final class WebsitePlaces
     }
 
     /**
+     * The address of the page that WordPress is answering with, for `at()`, or
+     * null when it is no page of the website: a preview, or a sort that is not
+     * among the places. Asked in the order in which WordPress picks a template.
+     *
+     * @return array{where: string, type: string, id?: string}|null
+     */
+    public function addressOf(\WP_Query $query): ?array
+    {
+        $one     = $query->get_queried_object();
+        $address = match (true) {
+            $query->is_preview()           => null,
+            $query->is_404()               => ['singular', 'not-found'],
+            $query->is_search()            => ['archive', 'search'],
+            $query->is_front_page()        => ['singular', 'front-page'],
+            $query->is_home()              => ['archive', 'post'],
+            $query->is_post_type_archive() => $one instanceof \WP_Post_Type ? ['archive', $this->contentOf($one->name)?->code] : null,
+            $query->is_singular()          => $one instanceof \WP_Post ? ['singular', $this->contentOf($one->post_type)?->code, $this->contentOf($one->post_type)?->idOf($one)] : null,
+            $one instanceof \WP_Term       => $this->addressOfTerm($one),
+            $query->is_author()            => $one instanceof \WP_User ? ['archive', 'author', (string) $one->ID] : null,
+            $query->is_date()              => ['archive', 'date'],
+            default                        => null,
+        };
+        if ($address === null) {
+            return null;
+        }
+        $address = ['where' => $address[0], 'type' => $address[1], ...(isset($address[2]) ? ['id' => $address[2]] : [])];
+
+        return $this->isAddress($address) ? $address : null;
+    }
+
+    private function contentOf(string $postType): ?WebsiteContent
+    {
+        foreach ($this->content() as $content) {
+            if ($content->postType === $postType) {
+                return $content;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array{0: string, 1: string, 2: string}|null */
+    private function addressOfTerm(\WP_Term $term): ?array
+    {
+        foreach ($this->content() as $content) {
+            foreach ($this->archivesOf($content) as $group) {
+                if ($group['taxonomy'] === $term->taxonomy) {
+                    return ['archive', $group['code'], $content->termId($term)];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Every place that one page of the website is. Null when no visitor can open
      * it: it was deleted, or is not public.
      *
