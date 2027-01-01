@@ -10,7 +10,7 @@ Backend root: `wp-content/plugins/qsd-platform/src/Modules/StudioHost/Connection
 - `ConnectionStore.php` — one `qsd_studio_connection:` options row for each capability: decision, contract, terms, release at the time, user, time, website and up to 20 earlier decisions. One compare-and-swap statement for each write. No credential, no Platform ID.
 - `Connections.php` — whether a capability is in use. Everything that offers, publishes, writes or serves it asks here.
 - `Http/StudioConnectionController.php` (one level up) — `GET studio/connections` for a platform manager; `PUT studio/connections/{id}` also needs `manage_options`, the rule for provider secrets.
-- `app/modules/studio-host/js/studio-connections.js` — QSD's native dialog and the **Connections** button under the Studio. No styles, and nothing inside what WEX draws.
+- `app/modules/studio-host/js/studio-connections.js` — `connectionAdapter` (`load`, `decide`) for a Studio with its own screen (WEX ADR 0064, release 539 on), and QSD's native dialog and **Connections** button for one without. No styles, and nothing inside what WEX draws.
 - [Website Delivery](website-delivery.md) owns the checked copy of the script (`WebsiteRelease`, `WebsiteScripts`) and the pages that load it.
 
 ## When it is in use
@@ -28,11 +28,13 @@ The script is trusted code of this website, not a sandbox: the dialog says so. T
 
 ## Asking
 
+- WEX marks the mount `data-wex-studio-connections="ready"` once it has the adapter: QSD then shows and asks nothing. Otherwise, also when the Studio does not start, QSD's dialog is there. It waits for WEX's start, so nobody is asked twice.
+- `about` has WEX's fixed names. They are no part of `terms` or the `offer`.
 - An administrator is asked when the Studio opens, while nothing was decided. **Not now** is kept; **Connections** opens it again. Closing decides nothing.
 - A later release with the same contract does not ask. A changed `contract` or raised `terms` does, and is not used until approved.
 - A script QSD does not know is not fetched. It is listed as unavailable, with the reason.
 - The browser sends yes or no and the `offer` it was shown. An offer for another website, other terms or an earlier revision gets 409. The same answer sent twice by one user is one decision.
-- After approval the list the Studio holds is changed in place: no reload, and no edit is lost.
+- Each answer changes `websiteDraws` in place before the adapter resolves: no reload, and no edit is lost. A late older answer is not applied.
 
 ## Adding a capability
 

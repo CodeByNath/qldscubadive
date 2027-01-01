@@ -16,6 +16,8 @@ add_action('after_setup_theme', static function (): void {
     add_theme_support('html5', ['style', 'script']);
     // index.php has a place for the website's published Header and none of its own.
     add_theme_support('qsd-website-header', [get_template_directory() . '/index.php']);
+    // index.php asks the `qsd_website_title` filter before it prints the site's name.
+    add_theme_support('qsd-website-title');
 });
 
 // Nothing WordPress renders on its own is meant to be indexed.

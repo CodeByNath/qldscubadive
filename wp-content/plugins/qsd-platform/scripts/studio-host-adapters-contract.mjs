@@ -98,6 +98,20 @@ assert.deepEqual(calls.map((c) => `${c.method} ${c.url.split('/studio/')[1]}`), 
 assert.deepEqual([calls[1].body, calls[3].body], [JSON.stringify(placed), JSON.stringify({ type: 'page', words: 'dive & "a"' })]);
 assert.ok(calls.every((c) => c.headers['X-WP-Nonce'] === 'n1'));
 
+// The website's settings: registering them asks and stores nothing.
+const { websiteSettingsAdapter } = scope.wexStudioHostOptions;
+const settings = { platform: 'WordPress', mayChange: true, revision: '0', settings: [{ id: 'admin-bar', value: true, reason: null }] };
+assert.ok(!calls.some(({ url }) => url.includes('settings')));
+reply = { ok: true, body: settings };
+calls.length = 0;
+assert.deepEqual(await websiteSettingsAdapter.load(), settings);
+assert.deepEqual(await websiteSettingsAdapter.save('admin-bar', false, '0'), settings, 'save() is the server\'s answer, not what was asked');
+assert.deepEqual(calls.map((c) => [c.method, c.url.split('/studio/')[1], c.headers['X-WP-Nonce'], c.body]), [
+  ['GET', 'website/settings', 'n1', undefined], ['PUT', 'website/settings/admin-bar', 'n1', '{"value":false,"revision":"0"}'],
+]);
+reply = { ok: false, body: { code: 'qsd_not_administrator', message: 'Only an administrator of this website can change this.' } };
+await assert.rejects(websiteSettingsAdapter.save('admin-bar', false, '0'), { name: 'Error', message: 'Only an administrator of this website can change this.' });
+
 reply = { ok: false, body: { message: 'Refused.' } };
 await assert.rejects(templateAdapter.conditions.save(placed), /Refused/);
 await assert.rejects(templateAdapter.save(template), /Refused/);

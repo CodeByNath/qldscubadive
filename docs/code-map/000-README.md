@@ -22,6 +22,7 @@ The Code Map points to the **current implementation**: the small set of authorit
 - [Studio Host](studio-host.md)
 - [Studio Connections](studio-connections.md)
 - [Website Delivery](website-delivery.md)
+- [Website Settings](website-settings.md)
 - [Display Conditions](display-conditions.md)
 
 ### Domain Stations

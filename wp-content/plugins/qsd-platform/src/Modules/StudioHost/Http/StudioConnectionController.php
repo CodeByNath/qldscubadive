@@ -56,10 +56,9 @@ class StudioConnectionController
             return new \WP_REST_Response(['success' => false, 'message' => $failure->getMessage()], $failure->status);
         }
         foreach ($all as &$one) {
-            $one['about'] = (object) $one['about'];
             if ($one['decision'] !== null) {
                 $user                  = get_userdata($one['decision']['by']);
-                $one['decision']['by'] = $user ? (string) $user->display_name : null;
+                $one['decision']['by'] = ($user ? mb_substr(trim((string) $user->display_name), 0, 200) : '') ?: null;
             }
         }
 

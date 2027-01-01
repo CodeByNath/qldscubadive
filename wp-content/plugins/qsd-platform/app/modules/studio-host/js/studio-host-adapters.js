@@ -1,6 +1,6 @@
 /*
  * The QSD side of WEX Studio's connection points: template and Foundation
- * colour storage, and the two template-picture events. Runs before the WEX entry
+ * colour storage, the website's settings, and the two template-picture events. Runs before the WEX entry
  * script, after window.QSDStudioConfig and globalThis.wexStudioHostOptions.
  * Every failure rejects, so the Studio keeps the user's changes on screen.
  * The picture library is a plain native dialog with no dimensions or styles:
@@ -69,6 +69,12 @@
       save: (profile) => request('foundation-profile', 'PUT', profile),
       publish: (profile, made) => request('foundation-profile/publish', 'PUT', published(profile, made, 'foundation')),
       ...website('foundation'),
+    },
+    /* What the website shows of WordPress (WEX ADR 0065). The server says what is
+       stored and who may change it; an older Studio does not look at this. */
+    websiteSettingsAdapter: {
+      load: () => request('website/settings'),
+      save: (id, value, revision) => request(`website/settings/${encodeURIComponent(id)}`, 'PUT', { value, revision }),
     },
   };
 

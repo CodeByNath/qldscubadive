@@ -14,12 +14,14 @@ use QSD\Platform\Modules\StudioHost\Http\StudioMediaController;
 use QSD\Platform\Modules\StudioHost\Http\StudioRecordController;
 use QSD\Platform\Modules\StudioHost\Http\StudioStorageController;
 use QSD\Platform\Modules\StudioHost\Http\StudioWebsiteController;
+use QSD\Platform\Modules\StudioHost\Http\StudioWebsiteSettingsController;
 use QSD\Platform\Modules\StudioHost\StudioAssetGateway;
 use QSD\Platform\Modules\StudioHost\StudioHostModule;
 use QSD\Platform\Modules\StudioHost\StudioRecordStore;
 use QSD\Platform\Modules\StudioHost\StudioStorage;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteCache;
 use QSD\Platform\Modules\StudioHost\Website\WebsitePage;
+use QSD\Platform\Modules\StudioHost\Website\WebsiteSettings;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteSite;
 use QSD\Platform\PlatformIdentifier\PlatformIdentifierStation;
 
@@ -66,6 +68,8 @@ final class Plugin
         (new StudioConnectionController())->register();
         (new StudioMediaController())->register();
         (new StudioWebsiteController(new StudioRecordStore()))->register();
+        (new StudioWebsiteSettingsController())->register();
+        (new WebsiteSettings())->register();
         (new WebsiteCache())->register();
         (new WebsitePage())->register();
         (new WebsiteSite())->register();

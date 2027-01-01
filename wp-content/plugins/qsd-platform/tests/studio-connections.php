@@ -201,6 +201,13 @@ $__admin = false;
 check($routes->list()->data['mayDecide'] === false, 'and is told so');
 $__admin = true;
 
+echo "\nthe shape WEX's own screen reads\n";
+$one = $list()[0];
+check(array_keys($routes->list()->data) === ['mayDecide', 'connections'] && array_keys($one) === ['id', 'name', 'about', 'status', 'reason', 'decision', 'offer'], 'has every field and no other', array_keys($one));
+check(array_keys($one['about']) === ['provider', 'purpose', 'resources', 'runs', 'permissions', 'ifApproved', 'ifDeclined']
+    && array_filter($one['about'], static fn(string $text): bool => trim($text) !== '' && mb_strlen($text) <= 2000) === $one['about'] && str_contains($one['about']['ifDeclined'], 'stop at any time'), 'every part is there, in words of at most 2,000 characters');
+check(Capability::KNOWN['scroll']['terms'] === 2 && $one['offer'] === hash('sha256', json_encode(['https://qsd.test/', 'scroll', 'wex-website@1/scroll', 2, 0])), 'the names of the parts changed no terms and no offer');
+
 echo "\nnot approved\n";
 $wpdb->rows = [];
 $left = static fn(): array => array_diff_key($wpdb->rows, [ROW => 1]);
@@ -294,7 +301,7 @@ check($using() === 'rel-2' && $status() === 'active' && str_contains($logged(), 
 $follow('rel-3', $files([SCRIPT, 'assets/wex-website-pay-x.js'], [SCRIPT => 'moves(3)', 'assets/wex-website-pay-x.js' => 'pay()']));
 $unknown = $list()[1] ?? [];
 check($using() === 'rel-3' && $status() === 'active' && !in_array('https://wex.test/rel-3/assets/wex-website-pay-x.js', $asked, true), 'something QSD does not know is not even fetched, and the rest goes on', $asked);
-check([$unknown['id'], $unknown['status'], $unknown['offer']] === [null, 'unavailable', null] && str_contains($unknown['reason'], 'QSD has to be updated'), 'it is shown with the reason and cannot be approved', $unknown);
+check([$unknown['id'], $unknown['status'], $unknown['offer'], $unknown['about']] === [null, 'unavailable', null, null] && str_contains($unknown['reason'], 'QSD has to be updated'), 'it is shown with the reason and cannot be approved', $unknown);
 check($page->answer('release', 'rel-3/assets/wex-website-pay-x.js')['status'] === 404 && substr_count($show(), '<script') === 1, 'nor served or loaded');
 foreach (range(4, 9) as $n) {
     $follow("rel-{$n}", $files());

@@ -1,11 +1,13 @@
 /*
  * Connections: what the Studio's releases may do on this website, for an
- * administrator to approve or not. QSD's own dialog in QSD's own document, outside
- * what WEX draws. Like the picture library it is a plain native dialog: add no
- * styles or dimensions here. It opens by itself while
- * something was never decided; the Connections button under the Studio opens it at any time.
- * Runs after studio-host-adapters.js. The server decides what is approved; this
- * sends only yes or no and which offer was shown.
+ * administrator to approve or not. The server decides what is approved; this
+ * sends only yes or no and which offer was shown. Runs after studio-host-adapters.js.
+ *
+ * A Studio with a screen for it (WEX ADR 0064) uses `connectionAdapter`. For one
+ * without, QSD has its own dialog in its own document, outside what WEX draws. Like
+ * the picture library it is a plain native dialog: add no styles or dimensions here.
+ * It opens by itself while something was never decided; the Connections button under
+ * the Studio opens it at any time. Only one of the two is ever there.
  */
 (() => {
   const config = window.QSDStudioConfig;
@@ -42,6 +44,34 @@
     if (!active && at >= 0) draws.splice(at, 1);
   };
 
+  /** Asks and applies the answer, unless something asked later was already answered: that is newer. */
+  let asked = 0;
+  let applied = 0;
+  const ask = async (...what) => {
+    const turn = ++asked;
+    const state = await request(...what);
+    if (turn > applied) {
+      applied = turn;
+      apply(state);
+    }
+    return state;
+  };
+  const load = () => ask('connections');
+  const send = (id, decision, offer) => ask(`connections/${encodeURIComponent(id)}`, 'PUT', { decision, offer });
+
+  options.connectionAdapter = { load, decide: send };
+
+  /** QSD's headings for what the server says under these names. */
+  const ABOUT = {
+    provider: 'Provider',
+    purpose: 'What it is for',
+    resources: 'What it uses',
+    runs: 'Where it runs',
+    permissions: 'Data and permissions',
+    ifApproved: 'If you approve',
+    ifDeclined: 'If you do not',
+  };
+
   const STATUS = {
     active: 'Approved and in use.',
     ask: 'Not approved yet.',
@@ -70,8 +100,7 @@
         const section = make('section', {}, make('h2', { textContent: one.name }), make('p', { textContent: STATUS[one.status] || one.status }));
         if (one.reason) section.append(make('p', { textContent: one.reason }));
         if (one.decision) section.append(make('p', { textContent: decided(one.decision) }));
-        const about = Object.entries(one.about);
-        if (about.length) section.append(make('dl', {}, ...about.flatMap(([name, text]) => [make('dt', { textContent: name }), make('dd', { textContent: text })])));
+        if (one.about) section.append(make('dl', {}, ...Object.entries(ABOUT).flatMap(([name, title]) => [make('dt', { textContent: title }), make('dd', { textContent: one.about[name] })])));
 
         const choices = { ask: ['approved', 'declined'], declined: ['approved'], active: ['declined'], waiting: ['declined'] }[one.status] || [];
         if (choices.length && !mayDecide) section.append(make('p', { textContent: 'Only an administrator of this website can decide this.' }));
@@ -93,17 +122,13 @@
       for (const button of list.querySelectorAll('button')) button.disabled = true;
       message.textContent = 'Saving…';
       try {
-        const next = await request(`connections/${encodeURIComponent(one.id)}`, 'PUT', { decision, offer: one.offer });
-        apply(next);
-        show(next);
+        show(await send(one.id, decision, one.offer));
         message.textContent = decision === 'approved' ? 'Approved. You can go on in the Studio; nothing has to be loaded again.' : 'Saved. It is not used.';
       } catch (error) {
         message.textContent = error.message;
         // Shows what is true now, or leaves the buttons off when that cannot be known.
         try {
-          const now = await request('connections');
-          apply(now);
-          show(now);
+          show(await load());
         } catch { /* The message above says what went wrong. */ }
       }
       close.focus();
@@ -124,21 +149,38 @@
     dialog.showModal();
   };
 
-  const review = make('button', { type: 'button', textContent: 'Connections' });
-  review.addEventListener('click', async () => {
-    try {
-      const state = await request('connections');
-      apply(state);
-      open(state);
-    } catch (error) {
-      window.alert(`Connections could not be opened. ${error.message}`);
-    }
-  });
-  document.body.append(review);
+  const offerDialog = () => {
+    const review = make('button', { type: 'button', textContent: 'Connections' });
+    review.addEventListener('click', async () => {
+      try {
+        open(await load());
+      } catch (error) {
+        window.alert(`Connections could not be opened. ${error.message}`);
+      }
+    });
+    document.body.append(review);
 
-  // A failure here is no reason to disturb: the button says what is wrong.
-  request('connections').then((state) => {
-    apply(state);
-    if (state.mayDecide && state.connections.some(({ status }) => status === 'ask')) open(state);
-  }, () => {});
+    // A failure here is no reason to disturb: the button says what is wrong.
+    load().then((state) => {
+      if (state.mayDecide && state.connections.some(({ status }) => status === 'ask')) open(state);
+    }, () => {});
+  };
+
+  /* WEX says on the mount how its start ended, and before that whether it took the
+     adapter. Until then nothing is shown, so that nobody is asked twice. When the
+     page has loaded and WEX has said nothing, its script did not arrive. */
+  const mount = document.getElementById('qsd-studio-host');
+  const started = () => Boolean(mount && mount.dataset.wexStudioHost);
+  let isSettled = false;
+  const settle = () => {
+    if (isSettled) return;
+    isSettled = true;
+    watcher.disconnect();
+    const hasScreen = started() && mount.dataset.wexStudioHost === 'mounted' && mount.dataset.wexStudioConnections === 'ready';
+    if (!hasScreen) offerDialog();
+  };
+  const watcher = new window.MutationObserver(() => { if (started()) settle(); });
+  if (mount) watcher.observe(mount, { attributes: true, attributeFilter: ['data-wex-studio-host'] });
+  if (started()) settle();
+  else window.addEventListener('load', settle, { once: true });
 })();

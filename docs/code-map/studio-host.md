@@ -28,7 +28,7 @@ GitHub (`WEXdesigns`) publishes each immutable release, fetched (never copied); 
 
 ## Boundaries
 
-Studio Host never touches `/station/`'s rewrite rule, document, `AssetLoader`, or `window.QSDConfig`, and never mints identity through `PlatformIdentifierStation`. No generic business-data API: REST resources are the bounded identity blob and typed template, colour and picture routes. WEX owns all markup, presentation and tokens. `wexStudioHostOptions` carries the read-only logo URL and the two storage adapters. The release pin is never browser-controlled or a mutable `main`/`latest` alias — on staging it advances only via `StudioStagingPointer`'s validated, chained fetch; production always resolves to the fixed constants.
+Studio Host never touches `/station/`'s rewrite rule, document, `AssetLoader`, or `window.QSDConfig`, and never mints identity through `PlatformIdentifierStation`. No generic business-data API: REST resources are the bounded identity blob and typed template, colour and picture routes. WEX owns all markup, presentation and tokens. `wexStudioHostOptions` carries the read-only logo URL and the storage, settings and Connections adapters. The release pin is never browser-controlled or a mutable `main`/`latest` alias — on staging it advances only via `StudioStagingPointer`'s validated, chained fetch; production always resolves to the fixed constants.
 
 ## Deployment-time verification
 

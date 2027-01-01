@@ -230,7 +230,17 @@ Code Map: [Studio Connections](code-map/studio-connections.md). Authority: [Arch
 - **To stop it:** Connections, *Stop using it*. The Header then stands still; no record changes. A QSD from before this ignores the approval and shows the Header standing still too.
 - **Seen in a local WordPress 7.2 with WEX release 537:** the Studio's own Publish refused, approved in the open editor, then accepted; every movement and menu in Chrome at three widths. Not run: Safari, Firefox, a real phone.
 - **For WEX, for the Owner to pass on:** the Studio's notice "Saved, but not published" stays after a later Publish succeeds, until it is closed.
-- **Known:** the Connections button stands under the Studio, so its page is one button (22 pixels) taller than the window. A place inside the Studio needs WEX.
+- **Since WEX release 539** the Studio has its own screen for this, and QSD's dialog and button are only there for an earlier release (next section). That also ends the button under the Studio, which made its page 22 pixels taller.
+
+### Website settings and the Studio's own Connections (Owner package, 1 January 2027)
+
+Code Maps: [Website Settings](code-map/website-settings.md), [Studio Connections](code-map/studio-connections.md#asking). Contracts: WEX ADR 0064 and 0065.
+
+- **Built, for staging:** in Account, Settings an administrator switches WordPress's toolbar, the theme's own page title and the Studio's way to WordPress. All three are on, as today, until the Owner changes them; no update does.
+- **Connections** are shown by the Studio itself from release 539 on. What was decided, the terms and the offers are unchanged, so nobody is asked again because of this.
+- **Going back:** a QSD from before this ignores the settings, so the toolbar and the title return; the stored row stays.
+- **Damaged stored settings** change no page and are not overwritten, so the Studio cannot repair them: the `qsd_website_settings` row has to be removed by hand.
+- **Seen in a local WordPress 7.2 with the real releases 538, 539 and 540** in Chrome. Not run: Safari, Firefox, a real phone.
 
 ### Foundation profile version 2 (QSD Builder, 27 December 2026)
 

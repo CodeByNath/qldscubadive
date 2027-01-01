@@ -40,12 +40,25 @@ final class WebsiteDiagnostic
                 // Any here could be loaded without an approval.
                 'publicScripts'   => count((new WebsiteFiles())->publicScripts()),
                 'connections'     => array_map(static fn(array $one): array => ['id' => $one['id'], 'status' => $one['status']], (new Connections())->all()),
+                'settings'        => self::settings(),
                 'places'          => (new WebsitePlaces())->all(),
             ];
         } catch (\Throwable) {
             return ['cliPhp' => PHP_VERSION, 'state' => 'unknown'];
         } finally {
             $wpdb->suppress_errors($suppressed);
+        }
+    }
+
+    /** The website settings in effect; their revision is 0 while nothing was ever stored. */
+    private static function settings(): array|string
+    {
+        try {
+            $state = (new WebsiteSettings())->state();
+
+            return ['revision' => $state['revision'], ...array_column($state['settings'], 'value', 'id')];
+        } catch (\Throwable) {
+            return 'unreadable';
         }
     }
 }

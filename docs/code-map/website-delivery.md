@@ -15,6 +15,7 @@ Backend root: `wp-content/plugins/qsd-platform/src/Modules/StudioHost/Website/`
 - `WebsiteSite.php` — the website's own pages, below.
 - `WebsitePage.php` — `/website-test/` with its `header` and `footer` slots, plus `/qsd-website/css/…` and `/qsd-website/release/…`. Its own document.
 - `WebsiteCache.php` — clears the whole website after a Publish, a removal, or a change of conditions, switch or release; a failure is tried again.
+- `WebsiteSettings.php` — [Website Settings](website-settings.md).
 - `WebsiteDiagnostic.php` — the `website` part of the staging diagnostic.
 - `Http/StudioWebsiteController.php` (one level up) — what is published, the slots' switches (`PUT studio/website/header` or `footer` with `{"on": true}`), and which page the test page stands for.
 - `StudioRecordStore::put()` / `published()` — record and version in one transaction, see [Studio Host](studio-host.md).

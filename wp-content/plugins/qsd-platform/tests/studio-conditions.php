@@ -118,6 +118,7 @@ use QSD\Platform\Modules\StudioHost\Website\WebsitePage;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteParts;
 use QSD\Platform\Modules\StudioHost\Website\WebsitePlaces;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteRelease;
+use QSD\Platform\Modules\StudioHost\Website\WebsiteSettings;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteSite;
 use QSD\Platform\Modules\StudioHost\Website\WebsiteVersion;
 
@@ -488,6 +489,29 @@ foreach (['a theme that says nothing' => [], 'one that names no file' => ['qsd-w
 }
 $__support = $connected;
 check($visit($front) === 'header', 'the connected file has it');
+
+// The theme's own title (`WebsiteSettings`): left out only where a Header is shown.
+$hasTitle = static function (?string $settings, mixed ...$request) use ($visit, $wpdb): bool {
+    unset($wpdb->rows[WebsiteSettings::OPTION], $GLOBALS['__filters'][WebsiteSettings::TITLE_FILTER]);
+    if ($settings !== null) {
+        $wpdb->rows[WebsiteSettings::OPTION] = $settings;
+    }
+    (new ReflectionProperty(WebsiteSettings::class, 'forPage'))->setValue(null, null);
+    $visit(...$request);
+    return ($GLOBALS['__filters'][WebsiteSettings::TITLE_FILTER] ?? null) !== '__return_false';
+};
+$off = '{"revision":1,"values":{"page-title":false}}';
+check($hasTitle(null, $front) && $hasTitle('{"revision":2,"values":{"page-title":true}}', $front) && $hasTitle('damaged', $front), 'the theme prints its title unless that is switched off');
+check(!$hasTitle($off, $front) && !$hasTitle($off, ['404']), 'off: not on a page with the Header');
+check($hasTitle($off, $front, null, '/site/themes/shell/page.php') && $hasTitle($off, ['preview', 'singular'], $__posts[42]), 'off: still on a page without one');
+$turn('header', false);
+check($hasTitle($off, $front), 'and everywhere once the slot is off');
+$turn('header', true);
+$wpdb->rows['qsd_studio_website:qsd_studio_template:header'] = str_replace('div', 'script', $sound = $wpdb->rows['qsd_studio_website:qsd_studio_template:header']);
+check($hasTitle($off, $front), 'also where the published Header cannot be written');
+$wpdb->rows['qsd_studio_website:qsd_studio_template:header'] = $sound;
+unset($wpdb->rows[WebsiteSettings::OPTION]);
+(new ReflectionProperty(WebsiteSettings::class, 'forPage'))->setValue(null, null);
 $rows = $wpdb->rows;
 $good = $__options[WebsiteRelease::OPTION];
 foreach ([

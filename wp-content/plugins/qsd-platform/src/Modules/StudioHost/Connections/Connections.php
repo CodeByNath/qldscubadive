@@ -79,7 +79,7 @@ final class Connections
         }
         foreach ($this->release->unknownScripts() as $name) {
             $all[] = [
-                'id' => null, 'name' => $name, 'about' => [], 'status' => 'unavailable', 'decision' => null, 'offer' => null,
+                'id' => null, 'name' => $name, 'about' => null, 'status' => 'unavailable', 'decision' => null, 'offer' => null,
                 'reason' => 'This website does not know this part of the Studio release, so it does not use it. QSD has to be updated first.',
             ];
         }

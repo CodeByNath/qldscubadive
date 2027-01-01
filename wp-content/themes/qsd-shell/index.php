@@ -18,7 +18,9 @@ if (!defined('ABSPATH')) {
 <?php wp_body_open(); ?>
 <?php do_action('qsd_website_header'); ?>
 <main id="content">
+  <?php if (apply_filters('qsd_website_title', true)) : ?>
   <h1><?php echo esc_html(get_bloginfo('name')); ?></h1>
+  <?php endif; ?>
 </main>
 <?php wp_footer(); ?>
 </body>

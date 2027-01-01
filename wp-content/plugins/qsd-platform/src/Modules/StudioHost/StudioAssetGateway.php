@@ -144,8 +144,9 @@ class StudioAssetGateway
     }
 
     /**
-     * Adds WEX's storage adapters and picture handlers to the options object
-     * above, then QSD's own Connections dialog. Inline on the same handle, so it has run before the WEX entry
+     * Adds WEX's storage and settings adapters and picture handlers to the options
+     * object above, then its Connections adapter with QSD's own dialog for a
+     * Studio that has no screen for them. Inline on the same handle, so it has run before the WEX entry
      * script reads that object once.
      */
     private function outputHostAdapters(): void

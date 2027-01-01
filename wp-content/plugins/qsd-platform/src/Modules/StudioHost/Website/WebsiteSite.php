@@ -68,6 +68,10 @@ final class WebsiteSite
                 add_action("qsd_website_{$slot}", static function () use ($part): void {
                     echo $part['html'], "\n";
                 });
+                // Only a page that has the Header can go without the theme's own title.
+                if ($slot === 'header' && !WebsiteSettings::isOn('page-title')) {
+                    add_filter(WebsiteSettings::TITLE_FILTER, '__return_false');
+                }
             } catch (\Throwable $problem) {
                 error_log("QSD website: a page shows no published {$slot}: {$problem->getMessage()}");
             }
