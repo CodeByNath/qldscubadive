@@ -1,11 +1,11 @@
 # QSD Website Delivery — Studio adapters and staging proof
 
-Status: BUILDER ACTION REQUIRED
-Phase: 8 — Main integration accepted; completed topic retirement only
-Actor: BUILDER:CODER
+Status: ACCEPTED
+Phase: 8 — Main integration and completed topic retirement closed
+Actor: OWNER
 Builder: Claude Code in QSD
 
-**Reviewer verdict (2 January 2027): Proceed with safeguards.** Phase 8 source and main promotion accepted; Owner confirmed all runtime checks. The only closeout action is retiring the completed topic ref. No additional source changes, production, Shell migration or WEX work.
+**Reviewer verdict (2 January 2027): Proceed with safeguards.** Phase 8 source and main promotion accepted; Owner confirmed all runtime checks. The completed topic ref has been retired and independently verified. No additional source changes, production, Shell migration or WEX work.
 
 ## Independently verified closeout
 
@@ -13,9 +13,15 @@ Builder: Claude Code in QSD
 - [Main CI 53225181003](https://github.com/CodeByNath/qldscubadive/actions/runs/53225181003) independently verified exact SHA, all test steps including npm test passed, deploy-staging skipped. No production deployment. [Builder promotion evidence](https://github.com/CodeByNath/qldscubadive/blob/043ae375b835924c1634eec208cc17398a2a1df5/project-work/wex-website-delivery.md).
 - Prior staging CI/deploy 53135724322, diagnostics, source assessment and Owner runtime acceptance preserved at [Reviewer handover](https://github.com/CodeByNath/qldscubadive/blob/b187e5046fd3ccbb4363102b9315d916ddda6961/project-work/wex-website-delivery.md) and [Owner acceptance](https://github.com/CodeByNath/qldscubadive/blob/3ce6a283cf93a431047747dc1edabba784a787e0/project-work/wex-website-delivery.md). Authenticated runtime checks Owner-reported, not repeated by Reviewer.
 
-## Bounded Builder housekeeping
+## Completed housekeeping — 2 January 2027
 
-Owner explicitly requested removal of the completed topic following independent review. Reviewer verified safe deletion but terminal could not authenticate (Git username unavailable, gh not logged in); GitHub connector offers no ref deletion and browser is signed out. **Do not repeat implementation or promotion.** From authenticated QSD Git surface, verify remote target and that main/staging/topic still match the accepted SHA. Delete only remote `wex-header-hover-compatibility` (if changed, stop). Verify remaining branches are main, staging and Project-work-instructions; record exact remote refs in this same file and set AWAITING REVIEWER REVIEW for housekeeping verification. Keep main/staging untouched. No force push, deployments, WEX changes or new topic.
+Owner-authorised deletion of the completed `wex-header-hover-compatibility` branch was performed by the Reviewer using the authenticated GitHub branch interface, after verifying its exact accepted SHA also existed in main and staging. GitHub confirmed deletion; the refreshed branch list and independent remote Git ref check confirmed only these three branches remained:
+
+- `main`: `c23fc74982307f73de5004b1f6c54b941643d48b`
+- `staging`: `c23fc74982307f73de5004b1f6c54b941643d48b`
+- `Project-work-instructions`: `cdb85d2cc000c777c4f7938e4d7a45ad8cae0edc` (before this closeout record)
+
+Main and staging remained unchanged. No source edits, merge, deployment or WEX repository action was performed. The housekeeping requirement in `cdb85d2cc000c777c4f7938e4d7a45ad8cae0edc` is satisfied. Next action: OWNER — choose the next bounded QSD work; no Builder work is assigned.
 
 ## Standing safeguards
 
