@@ -21,7 +21,11 @@ Owner-authorised deletion of the completed `wex-header-hover-compatibility` bran
 - `staging`: `c23fc74982307f73de5004b1f6c54b941643d48b`
 - `Project-work-instructions`: `cdb85d2cc000c777c4f7938e4d7a45ad8cae0edc` (before this closeout record)
 
-Main and staging remained unchanged. No source edits, merge, deployment or WEX repository action was performed. The housekeeping requirement in `cdb85d2cc000c777c4f7938e4d7a45ad8cae0edc` is satisfied. Next action: OWNER — choose the next bounded QSD work; no Builder work is assigned.
+Main and staging remained unchanged. No source edits, merge, deployment or WEX repository action was performed. The housekeeping requirement in `cdb85d2cc000c777c4f7938e4d7a45ad8cae0edc` is satisfied. Next action: OWNER — QSD is on hold until WEX identifies a concrete backend requirement and the Owner authorises a bounded QSD package; no Builder work is assigned.
+
+## Owner hold — 2 January 2027
+
+QSD development is paused. Continue design, templates, components and booking-flow work independently in WEX. QSD retains business data, credentials, identities, API, storage and runtime ownership; existing approved adapters remain available for normal Studio use. No speculative backend work, refactoring, new topic branch, release, Shell migration, deployment or WEX repository action. Earlier roadmap assignments are not active authorisation. Resume only after WEX supplies a concrete missing backend capability or adapter contract and the Owner approves a defined QSD package through this work cycle. Preserve all existing safeguards; no automatic restart on a WEX release.
 
 ## Standing safeguards
 
