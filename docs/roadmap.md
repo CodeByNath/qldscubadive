@@ -2,6 +2,14 @@
 
 Current state, open work, and the decisions behind them. Update this file as work lands; move finished items into a Project History milestone (ask the owner first).
 
+## Current work — Owner hold (2 January 2027)
+
+**QSD is on hold pending a concrete WEX backend/adapter requirement and explicit Owner approval of the next bounded package.** The accepted website delivery package is integrated at `c23fc74982307f73de5004b1f6c54b941643d48b` on main and staging; the Owner confirmed staging runtime acceptance and the completed topic branch was retired. Main CI passed; no production deployment. The [active coordination file](https://github.com/CodeByNath/qldscubadive/blob/f522815c5ecf3b3ff8af26745fc2062c5754c402/project-work/wex-website-delivery.md) records the independent closeout and Owner hold. Its verdict remains Proceed with safeguards.
+
+WEX design, templates, components and booking-flow work continue independently. QSD retains its business data, credentials, identities, storage, API and runtime authority. Existing approved adapters remain available for normal Studio use. No QSD implementation, speculative backend work, refactoring, new topic branch, Shell migration, release or deployment is assigned. All earlier roadmap assignments below are historical or deferred, not current authorisation. When WEX identifies a concrete missing capability or adapter contract, the Owner must approve the bounded QSD work through the existing role-based cycle before it starts. A WEX release alone is not permission to restart.
+
+**Production remains blocked:** require script route cache bypass without conflicting cache lifetime, real proxy HIT/invalidation and revoked/old URL denial evidence. Preserve hover compatibility for stored templates, private script storage, fail-closed settings and Owner-approved repair safeguards. No WEX repository changes or business data mutations are authorised by this hold.
+
 ## Current state (October 2026)
 
 - Extracted from CompuZign and renamed to QSD: Service and Category Stations, Platform Identifier Station (`QSDS`/`QSDC`), lifecycle engine, drawer kit and notifications, Station Manager, Admin Station at `/station/`, QSD Shell theme.
