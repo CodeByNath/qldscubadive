@@ -1,8 +1,8 @@
 # QSD Website Delivery — Studio adapters and staging proof
 
-Status: BUILDER ACTION REQUIRED
+Status: AWAITING REVIEWER REVIEW
 Phase: 8 — Exact accepted candidate main promotion
-Actor: BUILDER:CODER
+Actor: REVIEWER
 Builder: Claude Code in QSD
 
 **Reviewer verdict (2 January 2027): Proceed with safeguards.** Accept the exact Phase 8 candidate on staging only. Both adapters meet the approved contracts. Real authenticated use and cache/revocation proof remain separate gates; no main promotion, branch deletion, production, Shell migration or WEX change authorised.
@@ -12,6 +12,15 @@ Builder: Claude Code in QSD
 Owner confirmed all Studio runtime acceptance checks passed and requested main merge review. This is Owner-reported runtime acceptance, not independently repeated browser proof. Reviewer confirms remote main `847724769e2b00e52d8bce2135b8c8f33953dfe3`, staging/topic `c23fc74982307f73de5004b1f6c54b941643d48b`; GitHub comparison is four commits ahead, zero behind, merge base exactly main, combined 42-file diff whitespace clean. Accepted staging CI/deploy succeeded. Main push runs CI only; workflow deploy restricted to staging/manual dispatch. **Proceed with safeguards** for exact-candidate main integration.
 
 Builder: fetch and verify refs still match, fast-forward main to `c23fc74982307f73de5004b1f6c54b941643d48b` only (no changes, merge commit, force push, workflow dispatch or deployment). Verify remote tree/SHA and main CI; report exact evidence in this work file, set AWAITING REVIEWER REVIEW. Keep topic until independent post-promotion verification; no branch deletion yet. If refs diverge or CI fails, stop. No production, Shell migration, WEX changes or business mutations. Prior cache/revocation safeguards continue to block production. This assignment supersedes the previous main-promotion hold only.
+
+## Builder promotion evidence (2 January 2027)
+
+- Before the push, remote refs matched the assignment: main `847724769e2b00e52d8bce2135b8c8f33953dfe3`; staging and topic `c23fc74982307f73de5004b1f6c54b941643d48b`; merge base exactly main; four commits, 42 files, `git diff --check` clean.
+- Fast-forward push `8477247..c23fc74` to main; no merge commit, force or source change. Remote main is now `c23fc74982307f73de5004b1f6c54b941643d48b`, tree `0cdfd9ab74889304e7f0e1b9f9867c56bab43559`, the candidate's own tree.
+- [Main CI 53225181003](https://github.com/CodeByNath/qldscubadive/actions/runs/53225181003), push event, exact SHA: `test` succeeded in every step, including `npm test`; `deploy-staging` skipped. No deployment or workflow dispatch by the Builder.
+- A first push command failed locally on a mistyped ref and changed nothing remotely.
+- Topic `wex-header-hover-compatibility` kept, as is staging, both at the same SHA. Production safeguards below remain open.
+- Next, Reviewer: independent post-promotion verification, then decide on topic deletion.
 
 ## Independently verified
 
